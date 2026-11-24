@@ -133,8 +133,10 @@ export async function exited(block: string, t: Target = here()): Promise<boolean
   try {
     const p = await blockCall(block, "process", {}, t);
     return !p?.child;
-  } catch {
-    return true; // block is gone
+  } catch (e) {
+    // Only a missing block proves it; a Rex query that failed proves nothing.
+    if (/not found/.test((e as Error).message)) return true;
+    throw e;
   }
 }
 

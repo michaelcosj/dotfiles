@@ -156,6 +156,16 @@ const Params = Type.Object({
   timeout: Type.Optional(Type.Number({ description: "wait: seconds (default 600). Timing out leaves the child running" })),
 });
 
+/** The active model as `provider/id`, if the ctx has one (a stale ctx throws). */
+export function modelOf(ctx: any): string | undefined {
+  try {
+    const m = ctx?.model;
+    return m?.provider && m?.id ? `${m.provider}/${m.id}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function text(t: string, details?: unknown) {
   return { content: [{ type: "text" as const, text: t }], details };
 }
@@ -469,7 +479,6 @@ export function registerParent(pi: any, bridge: Bridge, opts: { onFilesChanged: 
    */
   async function gone(a: Agent): Promise<boolean> {
     const t = targetOf(a);
-    if (!t) return rex.exited(a.block);
     try {
       const p = await rex.blockCall(a.block, "process", {}, t);
       return !p?.child;
@@ -577,7 +586,12 @@ export function registerParent(pi: any, bridge: Bridge, opts: { onFilesChanged: 
 
   /** The end of a child's screen, for an error message. */
   async function lastLines(a: Agent) {
-    const screen = (await rex.capture(a.block, targetOf(a)).catch(() => "")).trim();
+    let screen = "";
+    try {
+      screen = (await rex.capture(a.block, targetOf(a))).trim();
+    } catch (e) {
+      return `\n(Could not read its screen: ${(e as Error).message})`;
+    }
     return screen ? `\nIts screen:\n${screen.split("\n").slice(-15).join("\n")}` : "";
   }
 
@@ -613,12 +627,15 @@ export function registerParent(pi: any, bridge: Bridge, opts: { onFilesChanged: 
     }
     if (!fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`cwd is not a directory: ${cwd}`);
     if (!bridge.running || !bridge.socketPath || !bridge.token) throw new Error("the agent bridge is not running in this pi");
+    if (bridge.socketMissing?.())
+      throw new Error(`the agent bridge socket is missing (${bridge.socketPath}), so a child can't connect; run /reload`);
     const id = crypto.randomBytes(6).toString("hex");
     const promptFile = path.join(os.tmpdir(), `pi-agent-${id}.md`);
     const first = resume ? (p.text ?? "") : worktree ? `${p.task}\n\n${worktreeNote(worktree.branch)}` : p.task;
     fs.writeFileSync(promptFile, first, { mode: 0o600 });
     const title = resume ? resume.title : (p.title?.trim() || name).slice(0, 60);
-    const model = resume ? resume.model : p.model;
+    // "default: yours": without a model, the child uses this pi's model, not its settings' default.
+    const model = resume ? resume.model : (p.model ?? modelOf(ctx));
     const thinking = resume ? resume.thinking : p.thinking;
     const args = piArgs(name, title, model, thinking, resume, childSessionDir(ctx));
     // The child reads its first prompt from the file (see child.ts), so no quoting issues.
@@ -655,16 +672,24 @@ export function registerParent(pi: any, bridge: Bridge, opts: { onFilesChanged: 
     publish();
     // Ready when it says hello; a pane whose program ended will never say it.
     const deadline = Date.now() + START_TIMEOUT_MS;
+    let exited = false;
     while (!a.client && a.status !== "crashed" && Date.now() < deadline) {
       await until(() => !!a.client || a.status === "crashed", Math.min(2000, deadline - Date.now()));
       if (a.client || !agents.has(name)) break;
-      if (await gone(a)) break;
+      if (await gone(a)) {
+        exited = true;
+        break;
+      }
     }
     if (!a.client) {
       const screen = await lastLines(a);
       await stop(a);
-      throw new Error(`agent ${name} did not connect within ${START_TIMEOUT_MS / 1000}s.${screen}`);
+      const why = exited || a.status === "crashed" ? "exited before it connected" : `did not connect within ${START_TIMEOUT_MS / 1000}s`;
+      throw new Error(`agent ${name} ${why}.${screen}`);
     }
+    // Tells other extensions where a local child works, for example
+    // pi-agy-acp, which adds the folder to agy's workspace. Only once it runs.
+    pi.events?.emit?.("agent-bridge:child-cwd", { name, cwd, worktree: !!worktree });
     await taskStarted(a);
     return a;
   }

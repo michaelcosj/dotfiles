@@ -88,10 +88,14 @@ function setup() {
     broadcast: () => {},
     ctx: undefined,
   };
-  const pi: any = { on: () => {}, registerTool: (t: any) => tools.set(t.name, t), sendMessage: () => {}, appendEntry: () => {} };
+  const emitted: { name: string; data: any }[] = [];
+  const pi: any = {
+    on: () => {}, registerTool: (t: any) => tools.set(t.name, t), sendMessage: () => {}, appendEntry: () => {},
+    events: { emit: (name: string, data: any) => emitted.push({ name, data }), on: () => {} },
+  };
   const parent = registerParent(pi, bridge, { onFilesChanged: () => {}, onRoster: () => {} });
   return {
-    parent, events, tools, methods,
+    parent, events, tools, methods, bridge, emitted,
     connect: (client: any) => onConnect!(client),
     /** The child connects and begins its task, as a healthy one does. */
     begin: (client: any) => {
@@ -505,8 +509,50 @@ describe("start", () => {
     const { tools } = setup();
     pane(() => {}, false);
     const t0 = Date.now();
-    await expect(start(tools)).rejects.toThrow(/did not connect[\s\S]*No API key found/);
+    await expect(start(tools)).rejects.toThrow(/exited before it connected[\s\S]*No API key found/);
     expect(Date.now() - t0).toBeLessThan(5000);
+  });
+
+  test("a missing bridge socket fails at once and opens no pane", async () => {
+    const { tools, bridge } = setup();
+    bridge.socketMissing = () => true;
+    await expect(start(tools)).rejects.toThrow(/socket is missing[\s\S]*\/reload/);
+    expect(rexCalls.some((c) => c.includes("session.new_block"))).toBe(false);
+    expect(g.__piAgents!.has("kid")).toBe(false);
+  });
+
+  test("without a model, the child gets this pi's model", async () => {
+    const { tools, begin, emitted } = setup();
+    const client = fakeClient();
+    let command: string[] = [];
+    pane((id) => {
+      client.info.id = id;
+      begin(client);
+    }, true, (cmd) => { command = cmd; });
+    const ctx = { cwd: "/tmp", model: { provider: "p", id: "m" } };
+    await tools.get("agent").execute("1", { action: "start", name: "kid", task: "do it" }, undefined, undefined, ctx);
+    expect(command.slice(command.indexOf("--model"), command.indexOf("--model") + 2)).toEqual(["--model", "p/m"]);
+    expect(emitted.filter((e) => e.name === "agent-bridge:child-cwd").map((e) => e.data)).toEqual([{ name: "kid", cwd: "/tmp", worktree: false }]);
+  });
+
+  test("an explicit model wins over this pi's model", async () => {
+    const { tools, begin } = setup();
+    const client = fakeClient();
+    let command: string[] = [];
+    pane((id) => {
+      client.info.id = id;
+      begin(client);
+    }, true, (cmd) => { command = cmd; });
+    const ctx = { cwd: "/tmp", model: { provider: "p", id: "m" } };
+    await tools.get("agent").execute("1", { action: "start", name: "kid", task: "do it", model: "x/y" }, undefined, undefined, ctx);
+    expect(command.slice(command.indexOf("--model"), command.indexOf("--model") + 2)).toEqual(["--model", "x/y"]);
+  });
+
+  test("child-cwd is sent only after the child connects", async () => {
+    const { tools, emitted } = setup();
+    pane(() => {}, false);
+    await expect(start(tools)).rejects.toThrow();
+    expect(emitted.filter((e) => e.name === "agent-bridge:child-cwd")).toEqual([]);
   });
 
   test("resume without text does not wait for a task", async () => {

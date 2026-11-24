@@ -153,6 +153,11 @@ export function createBridge(pi: any, opts: { runtimeDir?: string } = {}) {
     get socketPath() {
       return socketPath;
     },
+    /** True when the server runs but its socket file is gone or replaced, so no new client can find it. */
+    socketMissing() {
+      if (!server || !socketPath || socketIno === undefined) return false;
+      return fs.statSync(socketPath, { throwIfNoEntry: false })?.ino !== socketIno;
+    },
     get token() {
       return g.__piBridgeToken;
     },
