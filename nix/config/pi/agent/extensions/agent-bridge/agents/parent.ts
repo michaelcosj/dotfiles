@@ -18,7 +18,12 @@ import { deliverNote, deliverReview } from "../notes.js";
 import { type AgentStatus, ENV, type Roster, type RosterEntry } from "./protocol.js";
 
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
-const START_TIMEOUT_MS = 30_000;
+/**
+ * How long a new local child has to say hello. A child pi needs 15-20 s to
+ * load its extensions and providers, more when several start at once. A child
+ * that exits is noticed within ~2 s, so a long limit only costs time on a hang.
+ */
+const START_TIMEOUT_MS = Number(process.env.PI_AGENT_START_MS) || 90_000;
 /** After hello, how long a child has to begin its first task. */
 const TASK_START_MS = Number(process.env.PI_AGENT_TASK_START_MS) || 15_000;
 const REMOTE_START_TIMEOUT_MS = 60_000;
