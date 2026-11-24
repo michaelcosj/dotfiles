@@ -81,8 +81,10 @@ export function registerAgentsUI(
       : [];
 
   const render = () => {
-    const ui = ctxRef?.ui;
-    if (!ui || ctxRef.mode !== "tui") return;
+    // ctxRef is cleared on shutdown; a stale ctx throws on .ui.
+    if (!ctxRef || ctxRef.mode !== "tui") return;
+    const ui = ctxRef.ui;
+    if (!ui) return;
     if (!roster || roster.agents.length === 0) {
       ui.setWidget(WIDGET, undefined);
       selected = undefined;
@@ -223,7 +225,11 @@ export function registerAgentsUI(
     unsubscribe = undefined;
     if (tick) clearInterval(tick);
     tick = undefined;
-    ctxRef?.ui?.setWidget?.(WIDGET, undefined);
+    try {
+      ctxRef?.ui?.setWidget?.(WIDGET, undefined);
+    } catch {}
+    // Timers (roster updates) can still fire after this; render() must not use the old ctx.
+    ctxRef = undefined;
   });
 
   pi.registerCommand("agents", {
