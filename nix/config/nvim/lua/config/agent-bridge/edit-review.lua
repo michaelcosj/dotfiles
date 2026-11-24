@@ -58,8 +58,10 @@ function M.open(req, done)
 		vim.api.nvim_win_call(win, function() vim.cmd("diffthis") end)
 	end
 	local what = req.exists and "edit" or "new file"
-	vim.wo[left_win].winbar = "%#Comment# " .. rel .. " now%*"
-	vim.wo[right_win].winbar = "%#DiagnosticWarn# 󰚩 " .. rel:gsub("%%", "%%%%") .. "%*%#Comment# (agent " .. what .. ")%*"
+	-- "%" in a file name would start a statusline item, e.g. %{expr}.
+	local name = rel:gsub("%%", "%%%%")
+	vim.wo[left_win].winbar = "%#Comment# " .. name .. " now%*"
+	vim.wo[right_win].winbar = "%#DiagnosticWarn# 󰚩 " .. name .. "%*%#Comment# (agent " .. what .. ")%*"
 	vim.api.nvim_set_current_win(right_win)
 	pcall(vim.cmd, "normal! gg]c")
 
