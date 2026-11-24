@@ -103,13 +103,34 @@ function herdrRequest(method: string, params: Record<string, unknown>): Promise<
   });
 }
 
+/** Whether a process answers on the Unix socket at `p`. */
+export function socketInUse(p: string): Promise<boolean> {
+  if (!fs.existsSync(p)) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const s = net.createConnection({ path: p });
+    const done = (v: boolean) => {
+      clearTimeout(timer);
+      s.destroy();
+      resolve(v);
+    };
+    const timer = setTimeout(() => done(false), 500);
+    s.once("connect", () => done(true));
+    s.once("error", () => done(false));
+  });
+}
+
 export type Bridge = ReturnType<typeof createBridge>;
 
-export function createBridge(pi: any) {
+/** opts.runtimeDir: where the socket and discovery file go (tests use their own). */
+export function createBridge(pi: any, opts: { runtimeDir?: string } = {}) {
   let server: net.Server | undefined;
   let runtimeDir: string | undefined;
   let socketPath: string | undefined;
   let discoveryPath: string | undefined;
+  // Inode numbers of the files this process made, so stop() never deletes
+  // another process's socket or discovery file at the same path.
+  let socketIno: number | undefined;
+  let discoveryIno: number | undefined;
   let refreshTimer: ReturnType<typeof setInterval> | undefined;
   let active = false;
   let blockedCount = 0;
@@ -286,6 +307,7 @@ export function createBridge(pi: any) {
     };
     fs.writeFileSync(`${discoveryPath}.tmp`, JSON.stringify(data), { mode: 0o600 });
     fs.renameSync(`${discoveryPath}.tmp`, discoveryPath);
+    discoveryIno = fs.statSync(discoveryPath).ino;
   }
 
   async function reportMetadata(clear = false) {
@@ -393,7 +415,7 @@ export function createBridge(pi: any) {
 
   async function start(ctx: any) {
     if (server || IS_CHILD || ctx?.mode !== "tui" || (!HERDR_ENABLED && !REX_ENABLED)) return;
-    runtimeDir = path.join(os.tmpdir(), `pi-control-${process.getuid?.() ?? "user"}`);
+    runtimeDir = opts.runtimeDir ?? path.join(os.tmpdir(), `pi-control-${process.getuid?.() ?? "user"}`);
     fs.mkdirSync(runtimeDir, { recursive: true, mode: 0o700 });
     socketPath = path.join(
       runtimeDir,
@@ -402,6 +424,13 @@ export function createBridge(pi: any) {
         ? `${PANE_ID!.replace(/[^A-Za-z0-9_-]/g, "_")}.sock`
         : `${crypto.createHash("sha256").update(PANE_ID!).digest("hex").slice(0, 16)}.sock`,
     );
+    // Another live process (a second pi, or a test run with this pane's ID)
+    // owns the socket: leave it alone instead of taking its place.
+    if (await socketInUse(socketPath)) {
+      ctx?.ui?.notify?.(`agent bridge: ${socketPath} is in use by another process; the bridge is off in this pi.`, "warning");
+      socketPath = undefined;
+      return;
+    }
     g.__piBridgeToken ??= crypto.randomBytes(24).toString("hex");
     try {
       fs.unlinkSync(socketPath);
@@ -417,6 +446,7 @@ export function createBridge(pi: any) {
         try {
           fs.chmodSync(socketPath!, 0o600);
         } catch {}
+        socketIno = fs.statSync(socketPath!, { throwIfNoEntry: false })?.ino;
         resolve();
       });
     });
@@ -445,12 +475,16 @@ export function createBridge(pi: any) {
     clients.clear();
     if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
     server = undefined;
-    for (const file of [socketPath, discoveryPath])
-      if (file)
+    for (const [file, ino] of [
+      [socketPath, socketIno],
+      [discoveryPath, discoveryIno],
+    ] as const)
+      if (file && ino !== undefined && fs.statSync(file, { throwIfNoEntry: false })?.ino === ino)
         try {
           fs.unlinkSync(file);
         } catch {}
     discoveryPath = undefined;
+    socketIno = discoveryIno = undefined;
     bridge.ctx?.ui?.setStatus?.(WIDGET_KEY, undefined);
     bridge.ctx?.ui?.setWidget?.(WIDGET_KEY, undefined);
   }
