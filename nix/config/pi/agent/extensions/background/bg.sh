@@ -6,7 +6,11 @@ set -euo pipefail
 # Per user when TMPDIR is unset: a shared /tmp/pi-bg locks other accounts out.
 if [[ -n ${TMPDIR:-} ]]; then dir="${PI_BG_DIR:-$TMPDIR/pi-bg}"; else dir="${PI_BG_DIR:-/tmp/pi-bg-$(id -u)}"; fi
 dir="${dir%/}"
+# Logs and commands can hold secrets: owner-only folder and files.
+umask 077
 mkdir -p "$dir"
+if [[ -L "$dir" || ! -O "$dir" ]]; then echo "unsafe state dir: $dir (a symlink, or not yours)" >&2; exit 1; fi
+chmod 700 "$dir"
 
 usage() {
   cat <<EOF
