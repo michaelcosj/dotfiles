@@ -827,24 +827,6 @@ export function registerParent(pi: any, bridge: Bridge, opts: { onFilesChanged: 
 
   // ---- the tool ----
 
-  // Other extensions can run the agent actions through the event bus, for
-  // example pi-antigravity's MCP `agent` tool that agy calls:
-  //   pi.events.emit("agent-bridge:call", { params, signal, notify?, accept(), reply({ text } | { error }) })
-  // accept() is called at once, so the caller knows agent-bridge is loaded.
-  // notify: true lets a child's result post to this pi when it settles (it
-  // starts a turn, as for the agent tool); otherwise the caller gets it from
-  // `wait` and nothing posts.
-  pi.events?.on?.("agent-bridge:call", (data: any) => {
-    if (typeof data?.reply !== "function") return;
-    data.accept?.();
-    const p = { ...(data.params ?? {}) };
-    if (p.action === "start" || p.action === "resume") p.notify = data.notify === true;
-    Promise.resolve()
-      .then(() => tool.execute("bridge-call", p, data.signal, undefined, bridge.ctx))
-      .then((r: any) => data.reply({ text: r.content.map((c: any) => c.text).join("\n") }))
-      .catch((e: any) => data.reply({ error: (e as Error).message }));
-  });
-
   const tool = {
     name: "agent",
     label: "Agent",
