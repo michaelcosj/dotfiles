@@ -3,10 +3,35 @@
 //
 // Every helper acts on this pi's own session unless given a Target: a session
 // on another Rex host (`server` is the host's label, passed as `-S`).
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 
-export const REX_SESSION = process.env.REX_SESSION;
 export const REX_BLOCK = process.env.REX_BLOCK;
+
+/**
+ * This pane's Rex session. Newer Rex builds set only REX_BLOCK in a pane, so
+ * ask Rex for the block's session (one quick call at load). It is written
+ * back to the environment, so other extensions and child processes see it.
+ */
+function findSession(): string | undefined {
+  if (process.env.REX_SESSION || !REX_BLOCK) return process.env.REX_SESSION;
+  try {
+    const out = execFileSync("rex", ["--autostart=false", "block", "inspect", REX_BLOCK, "--json"], {
+      timeout: 3_000,
+      maxBuffer: 16 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "ignore"],
+    }).toString();
+    const id = JSON.parse(out)?.session_id;
+    if (typeof id === "string" && id) {
+      process.env.REX_SESSION = id;
+      return id;
+    }
+  } catch {
+    // no Rex server, or an old rex: not in Rex
+  }
+  return undefined;
+}
+
+export const REX_SESSION = findSession();
 
 export const inRex = () => !!REX_SESSION && !!REX_BLOCK;
 

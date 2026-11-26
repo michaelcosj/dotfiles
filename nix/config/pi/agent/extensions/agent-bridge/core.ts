@@ -15,6 +15,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { REX_SESSION as rexSession } from "../lib/rex.js";
 
 export const PROTOCOL = "1";
 const SOURCE = "pi-control-bridge"; // herdr metadata source name
@@ -26,7 +27,7 @@ const HERDR_ENDPOINT =
 // In a Rex pane there is no herdr metadata; Neovim finds pi through a
 // discovery file beside the socket instead (<runtime dir>/<block>.json).
 const REX_BLOCK = process.env.REX_BLOCK;
-const REX_SESSION = process.env.REX_SESSION;
+const REX_SESSION = rexSession; // from lib/rex.ts: Rex may set only REX_BLOCK
 const REX_ENABLED = !HERDR_ENABLED && !!REX_BLOCK && !!REX_SESSION;
 export const PANE_ID = HERDR_ENABLED ? HERDR_PANE_ID : REX_BLOCK;
 export const IS_CHILD = !!process.env.PI_BRIDGE_PARENT;
