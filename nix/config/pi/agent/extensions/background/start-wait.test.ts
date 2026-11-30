@@ -305,3 +305,19 @@ test("emits bridge:busy with the running job count", async () => {
     await handlers.session_shutdown?.({ reason: "reload" });
   }
 });
+
+test("job folder and files are owner-only", async () => {
+  fs.chmodSync(dir, 0o755);
+  const result = await execute({ action: "start", name: "secret", command: "echo hi", wait: 3 });
+  expect(result).toContain("secret: exited 0");
+  const mode = (p: string) => fs.statSync(p).mode & 0o777;
+  expect(mode(dir)).toBe(0o700);
+  for (const ext of ["log", "json", "pid"]) expect(mode(path.join(dir, `secret.${ext}`))).toBe(0o600);
+});
+
+test("privateDir refuses a symlink", async () => {
+  const { privateDir } = await import("./index.ts");
+  const link = path.join(dir, "link");
+  fs.symlinkSync(os.tmpdir(), link);
+  expect(() => privateDir(link)).toThrow("not a directory");
+});

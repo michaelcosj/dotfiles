@@ -16,6 +16,8 @@
       idle-dim = true;
       sleep-inactive-ac-type = "nothing";
       sleep-inactive-battery-type = "nothing";
+      # Keep the selected power profile (Performance) on low battery.
+      power-saver-profile-on-low-battery = false;
     };
     "org/gnome/desktop/session".idle-delay = lib.hm.gvariant.mkUint32 1800;
     "org/gnome/desktop/screensaver" = {

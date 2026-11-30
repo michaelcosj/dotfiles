@@ -18,7 +18,12 @@ import { deliverNote, deliverReview } from "../notes.js";
 import { type AgentStatus, ENV, type Roster, type RosterEntry } from "./protocol.js";
 
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
-const START_TIMEOUT_MS = 30_000;
+/**
+ * How long a new local child has to say hello. A child pi needs 15-20 s to
+ * load its extensions and providers, more when several start at once. A child
+ * that exits is noticed within ~2 s, so a long limit only costs time on a hang.
+ */
+const START_TIMEOUT_MS = Number(process.env.PI_AGENT_START_MS) || 90_000;
 /** After hello, how long a child has to begin its first task. */
 const TASK_START_MS = Number(process.env.PI_AGENT_TASK_START_MS) || 15_000;
 const REMOTE_START_TIMEOUT_MS = 60_000;
@@ -155,6 +160,16 @@ const Params = Type.Object({
   notify: Type.Optional(Type.Boolean({ description: "start: post a message to you each time it settles (default true)" })),
   timeout: Type.Optional(Type.Number({ description: "wait: seconds (default 600). Timing out leaves the child running" })),
 });
+
+/** The active model as `provider/id`, if the ctx has one (a stale ctx throws). */
+export function modelOf(ctx: any): string | undefined {
+  try {
+    const m = ctx?.model;
+    return m?.provider && m?.id ? `${m.provider}/${m.id}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function text(t: string, details?: unknown) {
   return { content: [{ type: "text" as const, text: t }], details };
@@ -469,7 +484,6 @@ export function registerParent(pi: any, bridge: Bridge, opts: { onFilesChanged: 
    */
   async function gone(a: Agent): Promise<boolean> {
     const t = targetOf(a);
-    if (!t) return rex.exited(a.block);
     try {
       const p = await rex.blockCall(a.block, "process", {}, t);
       return !p?.child;
@@ -577,7 +591,12 @@ export function registerParent(pi: any, bridge: Bridge, opts: { onFilesChanged: 
 
   /** The end of a child's screen, for an error message. */
   async function lastLines(a: Agent) {
-    const screen = (await rex.capture(a.block, targetOf(a)).catch(() => "")).trim();
+    let screen = "";
+    try {
+      screen = (await rex.capture(a.block, targetOf(a))).trim();
+    } catch (e) {
+      return `\n(Could not read its screen: ${(e as Error).message})`;
+    }
     return screen ? `\nIts screen:\n${screen.split("\n").slice(-15).join("\n")}` : "";
   }
 
@@ -613,12 +632,15 @@ export function registerParent(pi: any, bridge: Bridge, opts: { onFilesChanged: 
     }
     if (!fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`cwd is not a directory: ${cwd}`);
     if (!bridge.running || !bridge.socketPath || !bridge.token) throw new Error("the agent bridge is not running in this pi");
+    if (bridge.socketMissing?.())
+      throw new Error(`the agent bridge socket is missing (${bridge.socketPath}), so a child can't connect; run /reload`);
     const id = crypto.randomBytes(6).toString("hex");
     const promptFile = path.join(os.tmpdir(), `pi-agent-${id}.md`);
     const first = resume ? (p.text ?? "") : worktree ? `${p.task}\n\n${worktreeNote(worktree.branch)}` : p.task;
     fs.writeFileSync(promptFile, first, { mode: 0o600 });
     const title = resume ? resume.title : (p.title?.trim() || name).slice(0, 60);
-    const model = resume ? resume.model : p.model;
+    // "default: yours": without a model, the child uses this pi's model, not its settings' default.
+    const model = resume ? resume.model : (p.model ?? modelOf(ctx));
     const thinking = resume ? resume.thinking : p.thinking;
     const args = piArgs(name, title, model, thinking, resume, childSessionDir(ctx));
     // The child reads its first prompt from the file (see child.ts), so no quoting issues.
@@ -655,16 +677,24 @@ export function registerParent(pi: any, bridge: Bridge, opts: { onFilesChanged: 
     publish();
     // Ready when it says hello; a pane whose program ended will never say it.
     const deadline = Date.now() + START_TIMEOUT_MS;
+    let exited = false;
     while (!a.client && a.status !== "crashed" && Date.now() < deadline) {
       await until(() => !!a.client || a.status === "crashed", Math.min(2000, deadline - Date.now()));
       if (a.client || !agents.has(name)) break;
-      if (await gone(a)) break;
+      if (await gone(a)) {
+        exited = true;
+        break;
+      }
     }
     if (!a.client) {
       const screen = await lastLines(a);
       await stop(a);
-      throw new Error(`agent ${name} did not connect within ${START_TIMEOUT_MS / 1000}s.${screen}`);
+      const why = exited || a.status === "crashed" ? "exited before it connected" : `did not connect within ${START_TIMEOUT_MS / 1000}s`;
+      throw new Error(`agent ${name} ${why}.${screen}`);
     }
+    // Tells other extensions where a local child works, for example
+    // pi-agy-acp, which adds the folder to agy's workspace. Only once it runs.
+    pi.events?.emit?.("agent-bridge:child-cwd", { name, cwd, worktree: !!worktree });
     await taskStarted(a);
     return a;
   }
@@ -796,24 +826,6 @@ export function registerParent(pi: any, bridge: Bridge, opts: { onFilesChanged: 
   });
 
   // ---- the tool ----
-
-  // Other extensions can run the agent actions through the event bus, for
-  // example pi-antigravity's MCP `agent` tool that agy calls:
-  //   pi.events.emit("agent-bridge:call", { params, signal, notify?, accept(), reply({ text } | { error }) })
-  // accept() is called at once, so the caller knows agent-bridge is loaded.
-  // notify: true lets a child's result post to this pi when it settles (it
-  // starts a turn, as for the agent tool); otherwise the caller gets it from
-  // `wait` and nothing posts.
-  pi.events?.on?.("agent-bridge:call", (data: any) => {
-    if (typeof data?.reply !== "function") return;
-    data.accept?.();
-    const p = { ...(data.params ?? {}) };
-    if (p.action === "start" || p.action === "resume") p.notify = data.notify === true;
-    Promise.resolve()
-      .then(() => tool.execute("bridge-call", p, data.signal, undefined, bridge.ctx))
-      .then((r: any) => data.reply({ text: r.content.map((c: any) => c.text).join("\n") }))
-      .catch((e: any) => data.reply({ error: (e as Error).message }));
-  });
 
   const tool = {
     name: "agent",

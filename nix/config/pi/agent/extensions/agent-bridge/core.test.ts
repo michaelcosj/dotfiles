@@ -1,10 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
+import path from "node:path";
 
-// The bridge runs only in a Rex pane; pretend to be one.
-process.env.REX_BLOCK ??= "block:test";
-process.env.REX_SESSION ??= "session:test";
+// The bridge runs only in a Rex pane; pretend to be one. Always use our own
+// block ID and runtime dir: run inside a Rex pane, the real REX_BLOCK would
+// point at the live pi's socket, and the test would delete it.
+const testTmp = fs.mkdtempSync(path.join(os.tmpdir(), "bridge-test-"));
+process.env.REX_BLOCK = `block:test-${process.pid}`;
+process.env.REX_SESSION = "session:test";
+afterAll(() => fs.rmSync(testTmp, { recursive: true, force: true }));
 delete process.env.HERDR_ENV;
 delete process.env.PI_BRIDGE_PARENT;
 
@@ -35,7 +41,7 @@ function hello(address: string, params: Record<string, unknown>): Promise<any> {
 describe.skipIf(!hasTailscale)("remote listener", () => {
   const handlers = new Map<string, any>();
   const pi: any = { on: (ev: string, fn: any) => handlers.set(ev, fn), events: { on: () => {}, emit: () => {} } };
-  const bridge = createBridge(pi);
+  const bridge = createBridge(pi, { runtimeDir: testTmp });
   const connected: any[] = [];
   bridge.onClient("connect", (c) => connected.push(c));
   let remote: { address: string; token: string };
@@ -72,7 +78,7 @@ describe("busy counts", () => {
     const handlers = new Map<string, any>();
     const listeners = new Map<string, any>();
     const pi: any = { on: (ev: string, fn: any) => handlers.set(ev, fn), events: { on: (ev: string, fn: any) => listeners.set(ev, fn), emit: () => {} } };
-    const bridge = createBridge(pi);
+    const bridge = createBridge(pi, { runtimeDir: testTmp });
     await handlers.get("session_start")({}, { mode: "tui", isIdle: () => true, ui: {} });
     try {
       const lines: any[] = [];
@@ -108,5 +114,30 @@ describe("busy counts", () => {
     } finally {
       await handlers.get("session_shutdown")({ reason: "quit" });
     }
+  });
+});
+
+describe("socket ownership", () => {
+  test("does not take over or delete a socket another process listens on", async () => {
+    const first = new Map<string, any>();
+    const piA: any = { on: (ev: string, fn: any) => first.set(ev, fn), events: { on: () => {}, emit: () => {} } };
+    const a = createBridge(piA, { runtimeDir: testTmp });
+    await first.get("session_start")({}, { mode: "tui", isIdle: () => true, ui: {} });
+    const sock = a.socketPath!;
+    try {
+      expect(fs.existsSync(sock)).toBe(true);
+      const notes: string[] = [];
+      const second = new Map<string, any>();
+      const piB: any = { on: (ev: string, fn: any) => second.set(ev, fn), events: { on: () => {}, emit: () => {} } };
+      const b = createBridge(piB, { runtimeDir: testTmp });
+      await second.get("session_start")({}, { mode: "tui", isIdle: () => true, ui: { notify: (m: string) => notes.push(m) } });
+      expect(b.running).toBe(false);
+      expect(notes.join()).toContain("in use");
+      await second.get("session_shutdown")({ reason: "quit" });
+      expect(fs.existsSync(sock)).toBe(true);
+    } finally {
+      await first.get("session_shutdown")({ reason: "quit" });
+    }
+    expect(fs.existsSync(sock)).toBe(false);
   });
 });

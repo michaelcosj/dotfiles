@@ -2,56 +2,56 @@
   "codex": {
     "package": "@openai/codex",
     "platformIn": "version",
-    "version": "0.169.0",
+    "version": "0.172.0",
     "platforms": {
       "x86_64-linux": {
         "suffix": "linux-x64",
-        "hash": "sha512-o05NyAOCDygSPRo1yinzxvkRSdmsZyBD9E7mbpmjRanSfM8lypqWtQgEo4XfNkwhuCR2aFu8mlGOsQGFXVbVww=="
+        "hash": "sha512-YJq6Wz3PFXV5LZ0OQc3/o+gpM3pLmQ/8n8uM2zF/m0O/8zED+uSPT8Ln1KGRrqR8Q6eon9YdWlhueAunVTZ+eg=="
       }
     }
   },
   "opencode": {
     "package": "@opencode/cli",
     "platformIn": "name",
-    "version": "2.3.0",
+    "version": "2.4.1",
     "platforms": {
       "x86_64-linux": {
         "suffix": "linux-x64",
-        "hash": "sha512-8T3K8L6Nd4fSG5BSgofqhmIDQ1ZvzDZZ2J7bFVB9RK1d5Hjqh24IcxgbcwpgGKkdvItrayi4Rl+wrSmhl17FFg=="
+        "hash": "sha512-FYQAnneVlLmqy862674vvRVkj8yHuZAFHJGV3UCGQxo8aKG58IHPKrspbxruVajnIEpb0t8PeO63H/oW4vJG5A=="
       },
       "x86_64-darwin": {
         "suffix": "darwin-x64",
-        "hash": "sha512-OARYGefjQb1xClR9lX0bTl/unxaJ2H9kpyqYuEH+59YdgantqpMdPrXXnJgwiydk3WP94CxWLXFOxSYtCxoDQQ=="
+        "hash": "sha512-J/khLpe0pisTGDD5jpddQjqb5e8qUsWYpiRkqIBN3a/P4S5asfP2ErLKSevmpGzhg9fC1TpLJnGVXwgN+JJgKg=="
       }
     }
   },
   "vite-plus": {
     "package": "@voidzero-dev/vite-plus-cli",
     "platformIn": "name",
-    "version": "1.6.0",
+    "version": "1.8.0",
     "platforms": {
       "x86_64-linux": {
         "suffix": "linux-x64-gnu",
-        "hash": "sha512-+KUK9FP/Hw2dyMVbbyRNHTlun925/vRoyknep31LoPBK7XZnXw6EP4tvZ1thvuQ7yhrtlBGjvRhZ7A7Ho1FQfA=="
+        "hash": "sha512-T89ofVadihjsxrko3LM1IS5xpTUB5ACrZj3fYSTca6tVVbU+1Bu4Vu1b3Zu+wh8R7VLAfp/e20FhNvW4Pj4SOQ=="
       },
       "x86_64-darwin": {
         "suffix": "darwin-x64",
-        "hash": "sha512-MaLWkl7fxZUrQ+lLD3r4B+uhorclUzlEZnPbCC41ODRINmGtenMrrryoufHpOI4fclSQRu6lerQprTDnRt0XDg=="
+        "hash": "sha512-uMsOZP6dYdLkXyROWVv8RS/6er0BQPOR+z7aH5+TiRVVVHFcuuaF7eIunp1W5TbNLcOXw0mZ9rvIp3wzx7bZPQ=="
       }
     }
   },
   "tsrs": {
     "package": "@tsrs",
     "platformIn": "scope",
-    "version": "0.25.0-ts7.1.0-beta",
+    "version": "7.1.0-beta.tsrs5",
     "platforms": {
       "x86_64-linux": {
         "suffix": "linux-x64-gnu",
-        "hash": "sha512-dGRvubxWQXNP3aow+RLgFAbW3pR4oQ+UPfwrSgdggKCKKL9sAPr8nFGYM50JWAiqGQYSwRJl48AzIC7bHuQ2cQ=="
+        "hash": "sha512-hyg70btCCaMT3RvFYU0KEibFyQjFUUfrqk4zTl7rf/7G3HPO3X6sEs8J/AHYUvJB0cA+dXgU/adkiZf1XJI/XA=="
       },
       "x86_64-darwin": {
         "suffix": "darwin-x64",
-        "hash": "sha512-MnD5Bv48TdIcTpNavsg7PV6RUuwAKhozJ29CZDlKq6oZwGjGulcQLI3Sok6MvvCG7U6v4l9RONKO8BhNXCytvQ=="
+        "hash": "sha512-jTZgFXcnDbkDZwq121fhcZv8YaoJCzSWshJJYRnfc2QqagI31Fn9Vjbiz/GgfoAvw32vK8OZrNCDzN2Cu9UkDQ=="
       }
     }
   }

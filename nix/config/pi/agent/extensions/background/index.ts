@@ -77,12 +77,25 @@ type State =
 
 const g = globalThis as { __piBackgroundDir?: string };
 
+/**
+ * Makes `dir` (if needed) and keeps it owner-only: job logs and commands can
+ * hold secrets. Refuses a symlink or a folder another user owns.
+ */
+export function privateDir(dir: string) {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const st = fs.lstatSync(dir);
+  if (st.isSymbolicLink() || !st.isDirectory()) throw new Error(`${dir} is not a directory`);
+  if (typeof process.getuid === "function" && st.uid !== process.getuid()) throw new Error(`${dir} is owned by another user`);
+  if (st.mode & 0o077) fs.chmodSync(dir, 0o700);
+}
+
 function stateDir(): string {
   if (!g.__piBackgroundDir) {
     g.__piBackgroundDir = path.join(ROOT, `${process.pid}-${Math.random().toString(36).slice(2, 8)}`);
   }
-  fs.mkdirSync(g.__piBackgroundDir, { recursive: true });
-  fs.writeFileSync(path.join(g.__piBackgroundDir, "owner"), String(process.pid));
+  privateDir(ROOT);
+  privateDir(g.__piBackgroundDir);
+  fs.writeFileSync(path.join(g.__piBackgroundDir, "owner"), String(process.pid), { mode: 0o600 });
   return g.__piBackgroundDir;
 }
 
@@ -150,7 +163,7 @@ function startJob(
   initialWait: Pick<Meta, "wait" | "until" | "lines"> = {},
 ): number {
   for (const ext of ["exit", "log", "notified"]) fs.rmSync(file(dir, name, ext), { force: true });
-  const log = fs.openSync(file(dir, name, "log"), "a");
+  const log = fs.openSync(file(dir, name, "log"), "a", 0o600);
   try {
     const child = spawn("bash", ["-c", '(eval "$1"); echo $? > "$2"', "_", command, file(dir, name, "exit")], {
       cwd,
@@ -165,9 +178,9 @@ function startJob(
     if (!child.pid) throw new Error(`failed to start ${name}`);
     child.on("error", () => {});
     child.unref();
-    fs.writeFileSync(file(dir, name, "pid"), String(child.pid));
+    fs.writeFileSync(file(dir, name, "pid"), String(child.pid), { mode: 0o600 });
     const meta: Meta = { command, cwd, persist, notify, ...initialWait, startedAt: Date.now() };
-    fs.writeFileSync(file(dir, name, "json"), JSON.stringify(meta));
+    fs.writeFileSync(file(dir, name, "json"), JSON.stringify(meta), { mode: 0o600 });
     return child.pid;
   } finally {
     fs.closeSync(log);
@@ -412,7 +425,7 @@ export default function (pi: ExtensionAPI) {
   const markReported = (dir: string, name: string) => {
     if (jobState(dir, name).kind === "running") return;
     try {
-      fs.writeFileSync(file(dir, name, "notified"), "");
+      fs.writeFileSync(file(dir, name, "notified"), "", { mode: 0o600 });
     } catch {}
   };
 

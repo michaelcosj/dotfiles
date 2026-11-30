@@ -88,10 +88,14 @@ function setup() {
     broadcast: () => {},
     ctx: undefined,
   };
-  const pi: any = { on: () => {}, registerTool: (t: any) => tools.set(t.name, t), sendMessage: () => {}, appendEntry: () => {} };
+  const emitted: { name: string; data: any }[] = [];
+  const pi: any = {
+    on: () => {}, registerTool: (t: any) => tools.set(t.name, t), sendMessage: () => {}, appendEntry: () => {},
+    events: { emit: (name: string, data: any) => emitted.push({ name, data }), on: () => {} },
+  };
   const parent = registerParent(pi, bridge, { onFilesChanged: () => {}, onRoster: () => {} });
   return {
-    parent, events, tools, methods,
+    parent, events, tools, methods, bridge, emitted,
     connect: (client: any) => onConnect!(client),
     /** The child connects and begins its task, as a healthy one does. */
     begin: (client: any) => {
@@ -505,8 +509,50 @@ describe("start", () => {
     const { tools } = setup();
     pane(() => {}, false);
     const t0 = Date.now();
-    await expect(start(tools)).rejects.toThrow(/did not connect[\s\S]*No API key found/);
+    await expect(start(tools)).rejects.toThrow(/exited before it connected[\s\S]*No API key found/);
     expect(Date.now() - t0).toBeLessThan(5000);
+  });
+
+  test("a missing bridge socket fails at once and opens no pane", async () => {
+    const { tools, bridge } = setup();
+    bridge.socketMissing = () => true;
+    await expect(start(tools)).rejects.toThrow(/socket is missing[\s\S]*\/reload/);
+    expect(rexCalls.some((c) => c.includes("session.new_block"))).toBe(false);
+    expect(g.__piAgents!.has("kid")).toBe(false);
+  });
+
+  test("without a model, the child gets this pi's model", async () => {
+    const { tools, begin, emitted } = setup();
+    const client = fakeClient();
+    let command: string[] = [];
+    pane((id) => {
+      client.info.id = id;
+      begin(client);
+    }, true, (cmd) => { command = cmd; });
+    const ctx = { cwd: "/tmp", model: { provider: "p", id: "m" } };
+    await tools.get("agent").execute("1", { action: "start", name: "kid", task: "do it" }, undefined, undefined, ctx);
+    expect(command.slice(command.indexOf("--model"), command.indexOf("--model") + 2)).toEqual(["--model", "p/m"]);
+    expect(emitted.filter((e) => e.name === "agent-bridge:child-cwd").map((e) => e.data)).toEqual([{ name: "kid", cwd: "/tmp", worktree: false }]);
+  });
+
+  test("an explicit model wins over this pi's model", async () => {
+    const { tools, begin } = setup();
+    const client = fakeClient();
+    let command: string[] = [];
+    pane((id) => {
+      client.info.id = id;
+      begin(client);
+    }, true, (cmd) => { command = cmd; });
+    const ctx = { cwd: "/tmp", model: { provider: "p", id: "m" } };
+    await tools.get("agent").execute("1", { action: "start", name: "kid", task: "do it", model: "x/y" }, undefined, undefined, ctx);
+    expect(command.slice(command.indexOf("--model"), command.indexOf("--model") + 2)).toEqual(["--model", "x/y"]);
+  });
+
+  test("child-cwd is sent only after the child connects", async () => {
+    const { tools, emitted } = setup();
+    pane(() => {}, false);
+    await expect(start(tools)).rejects.toThrow();
+    expect(emitted.filter((e) => e.name === "agent-bridge:child-cwd")).toEqual([]);
   });
 
   test("resume without text does not wait for a task", async () => {
@@ -620,65 +666,7 @@ describe("renderCall", () => {
   });
 });
 
-describe("agent-bridge:call (event bus)", () => {
-  function setupBus() {
-    const listeners = new Map<string, (d: any) => void>();
-    const tools = new Map<string, any>();
-    const bridge: any = {
-      running: true, socketPath: "/tmp/test.sock", token: "token",
-      registerMethod: () => {}, onShutdown: () => {}, onClient: () => {}, event: () => {}, broadcast: () => {}, ctx: undefined,
-    };
-    const pi: any = {
-      on: () => {}, registerTool: (t: any) => tools.set(t.name, t), sendMessage: () => {}, appendEntry: () => {},
-      events: { on: (n: string, fn: any) => listeners.set(n, fn), emit: () => {} },
-    };
-    registerParent(pi, bridge, { onFilesChanged: () => {}, onRoster: () => {} });
-    const call = (params: any) =>
-      new Promise<any>((resolve) => {
-        let accepted = false;
-        listeners.get("agent-bridge:call")!({ params, accept: () => (accepted = true), reply: (r: any) => resolve({ accepted, ...r }) });
-        expect(accepted).toBe(true);
-      });
-    return { call, tools };
-  }
-
-  test("runs the tool action and replies with its text", async () => {
-    const { call } = setupBus();
-    const r = await call({ action: "status" });
-    expect(r).toEqual({ accepted: true, text: "No agents running." });
-  });
-
-  test("an error comes back as error", async () => {
-    const { call } = setupBus();
-    const r = await call({ action: "stop", name: "nobody" });
-    expect(r.error).toContain("no agent nobody");
-  });
-
-  test("start with notify: true on the call keeps notify on", async () => {
-    const listeners = new Map<string, (d: any) => void>();
-    const tools = new Map<string, any>();
-    const bridge: any = {
-      running: true, socketPath: "/tmp/test.sock", token: "token",
-      registerMethod: () => {}, onShutdown: () => {}, onClient: () => {}, event: () => {}, broadcast: () => {}, ctx: undefined,
-    };
-    const pi: any = {
-      on: () => {}, registerTool: (t: any) => tools.set(t.name, t), sendMessage: () => {}, appendEntry: () => {},
-      events: { on: (n: string, fn: any) => listeners.set(n, fn), emit: () => {} },
-    };
-    registerParent(pi, bridge, { onFilesChanged: () => {}, onRoster: () => {} });
-    const tool = tools.get("agent");
-    let seen: any;
-    const original = tool.execute;
-    tool.execute = (id: string, p: any, ...rest: any[]) => {
-      seen = p;
-      return original.call(tool, id, { action: "status" }, ...rest);
-    };
-    await new Promise((resolve) =>
-      listeners.get("agent-bridge:call")!({ params: { action: "start", name: "x", task: "t" }, notify: true, accept: () => {}, reply: resolve }),
-    );
-    expect(seen.notify).toBe(true);
-  });
-
+describe("external agents (event bus)", () => {
   test("external rows join the roster for this pi only", async () => {
     const listeners = new Map<string, (d: any) => void>();
     const broadcasts: any[] = [];
@@ -701,18 +689,5 @@ describe("agent-bridge:call (event bus)", () => {
     listeners.get("agent-bridge:external")!({ source: "agy", agents: [] });
     await new Promise((r) => setTimeout(r, 80));
     expect(rosters.at(-1).agents).toEqual([]);
-  });
-
-  test("start forces notify off, so results never post to the parent", async () => {
-    const { call, tools } = setupBus();
-    const tool = tools.get("agent");
-    let seen: any;
-    const original = tool.execute;
-    tool.execute = (id: string, p: any, ...rest: any[]) => {
-      seen = p;
-      return original.call(tool, id, { action: "status" }, ...rest);
-    };
-    await call({ action: "start", name: "x", task: "t", notify: true });
-    expect(seen.notify).toBe(false);
   });
 });
