@@ -416,3 +416,6 @@ These remain host-level steps; Home Manager does not install RPMs or udev rules.
 6. Run the `sudo .../non-nixos-gpu-setup` command printed by the first switch.
 7. For the current laptop's power setup:
    `sudo bash ~/.dotfiles/nix/scripts/setup-power-management`.
+   The script requires hibernation by default. If it is unavailable, add
+   `--allow-power-off` only if you want the laptop to shut down at 25% battery.
+   If the hibernation check fails, the script exits without changing settings.

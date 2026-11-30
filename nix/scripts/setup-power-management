@@ -6,20 +6,37 @@ fail() {
   exit 1
 }
 
-[[ $# -eq 0 ]] || fail "Usage: sudo bash $0"
+usage="Usage: sudo bash $0 [--allow-power-off]"
+allow_power_off=false
+case "$#:${1-}" in
+  0:) ;;
+  1:--allow-power-off) allow_power_off=true ;;
+  1:--help | 1:-h)
+    printf '%s\n' "$usage" "  --allow-power-off  Shut down at 25% battery if hibernation is unavailable."
+    exit 0
+    ;;
+  *) fail "$usage" ;;
+esac
 [[ $EUID -eq 0 ]] || fail "Run this script with sudo bash."
 
 source /etc/os-release
 [[ $ID == fedora ]] || fail "This script supports Fedora only."
 
-# Secure Boot kernel lockdown blocks hibernation. Power off at the action
-# threshold instead of failing.
-critical_action=Hibernate
-if [[ $(busctl call org.freedesktop.login1 /org/freedesktop/login1 \
-  org.freedesktop.login1.Manager CanHibernate) != 's "yes"' ]]; then
-  critical_action=PowerOff
-  echo "Warning: hibernation is not available (Secure Boot lockdown?); using PowerOff." >&2
+# Do not change power settings if the hibernation check fails.
+if ! hibernate_status=$(busctl call org.freedesktop.login1 /org/freedesktop/login1 \
+  org.freedesktop.login1.Manager CanHibernate); then
+  fail "Could not check hibernation with systemd-logind. No settings were changed."
 fi
+
+case "$hibernate_status" in
+  's "yes"') critical_action=Hibernate ;;
+  's "no"' | 's "na"' | 's "challenge"')
+    [[ $allow_power_off == true ]] || fail "Hibernation is not available without interaction. No settings were changed. Use --allow-power-off to opt into shutdown at 25% battery."
+    critical_action=PowerOff
+    echo "Warning: hibernation is unavailable; this system will shut down at 25% battery." >&2
+    ;;
+  *) fail "Unexpected hibernation status from systemd-logind. No settings were changed." ;;
+esac
 
 upower_config=/etc/UPower/UPower.conf
 for key in UsePercentageForPolicy PercentageLow PercentageCritical PercentageAction CriticalPowerAction; do
