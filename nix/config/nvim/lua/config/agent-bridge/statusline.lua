@@ -71,7 +71,7 @@ end
 
 -- lualine components, in order.
 function M.components()
-	local in_mux = function() return vim.env.HERDR_WORKSPACE_ID ~= nil or vim.env.REX_SESSION ~= nil end
+	local in_mux = function() return vim.env.HERDR_WORKSPACE_ID ~= nil or require("config.rex").session ~= nil end
 	return {
 		{
 			M.agent,

@@ -1,10 +1,41 @@
 -- Floating Rex panes for Neovim: create one, find it again by label, show,
 -- hide and focus it. Used by the pi agent panel; works only when Neovim runs
--- in a Rex pane (REX_SESSION and REX_BLOCK are set).
+-- in a Rex pane (REX_BLOCK is set; REX_SESSION is found from it if missing).
 local M = {}
 
-M.session = vim.env.REX_SESSION
 M.block = vim.env.REX_BLOCK
+
+-- Rex puts the path of its CLI in REX_BIN_DIR, but the macOS app does not add
+-- it to PATH. Append it, so `rex` resolves here and in child processes, and a
+-- rex already on PATH still wins.
+local function add_bin_dir()
+	local dir = vim.env.REX_BIN_DIR
+	if not dir or dir == "" then return end
+	for entry in vim.gsplit(vim.env.PATH or "", ":", { plain = true }) do
+		if entry == dir then return end
+	end
+	vim.env.PATH = (vim.env.PATH and vim.env.PATH ~= "" and (vim.env.PATH .. ":") or "") .. dir
+end
+add_bin_dir()
+
+-- This pane's Rex session. Newer Rex builds set only REX_BLOCK in a pane, so
+-- ask Rex for the block's session (one quick call at startup). It is written
+-- back to the environment, so other modules and child processes see it.
+-- Each pane needs its own lookup: a pi in another pane cannot set this for us.
+local function find_session()
+	if vim.env.REX_SESSION or not M.block or vim.fn.executable("rex") ~= 1 then return vim.env.REX_SESSION end
+	local ok, r = pcall(function()
+		return vim.system({ "rex", "--autostart=false", "block", "inspect", M.block, "--json" }, { text = true }):wait(3000)
+	end)
+	if not ok or r.code ~= 0 then return nil end
+	local decoded, info = pcall(vim.json.decode, r.stdout)
+	local id = decoded and type(info) == "table" and info.session_id
+	if type(id) ~= "string" or id == "" then return nil end
+	vim.env.REX_SESSION = id
+	return id
+end
+
+M.session = find_session()
 
 function M.available()
 	return M.session ~= nil and M.block ~= nil and vim.fn.executable("rex") == 1

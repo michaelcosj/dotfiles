@@ -18,7 +18,7 @@ const hasTailscale = Object.values(os.networkInterfaces()).some((l) =>
   (l ?? []).some((a) => a.family === "IPv4" && /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address)),
 );
 
-const { createBridge, PROTOCOL } = await import("./core.ts");
+const { createBridge, PROTOCOL, socketInUse } = await import("./core.ts");
 
 function hello(address: string, params: Record<string, unknown>): Promise<any> {
   const m = /^tcp:\/\/(.+):(\d+)$/.exec(address)!;
@@ -139,5 +139,25 @@ describe("socket ownership", () => {
       await first.get("session_shutdown")({ reason: "quit" });
     }
     expect(fs.existsSync(sock)).toBe(false);
+  });
+
+  test("shutdown does not delete a replacement socket at the same path", async () => {
+    const handlers = new Map<string, any>();
+    const pi: any = { on: (ev: string, fn: any) => handlers.set(ev, fn), events: { on: () => {}, emit: () => {} } };
+    const a = createBridge(pi, { runtimeDir: testTmp });
+    await handlers.get("session_start")({}, { mode: "tui", isIdle: () => true, ui: {} });
+    const sock = a.socketPath!;
+    // Another process takes the path while this bridge still runs.
+    fs.unlinkSync(sock);
+    const other = net.createServer();
+    await new Promise<void>((resolve) => other.listen(sock, resolve));
+    try {
+      expect(a.socketMissing()).toBe(true);
+      await handlers.get("session_shutdown")({ reason: "quit" });
+      expect(fs.existsSync(sock)).toBe(true);
+      expect(await socketInUse(sock)).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => other.close(() => resolve()));
+    }
   });
 });

@@ -4,8 +4,30 @@
 // Every helper acts on this pi's own session unless given a Target: a session
 // on another Rex host (`server` is the host's label, passed as `-S`).
 import { execFile, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 
 export const REX_BLOCK = process.env.REX_BLOCK;
+
+// Rex puts the path of its CLI in REX_BIN_DIR, but the macOS app does not add
+// it to PATH. Append it, so `rex` resolves in other extensions and in child
+// processes, and a rex already on PATH still wins. REX_CLI is the resolved
+// path: Bun looks up commands in the PATH it started with, not this one.
+function findCli(): string {
+  const dir = process.env.REX_BIN_DIR;
+  const entries = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
+  if (dir && !entries.includes(dir)) process.env.PATH = [...entries, dir].join(path.delimiter);
+  for (const entry of [...entries, ...(dir ? [dir] : [])]) {
+    const file = path.join(entry, "rex");
+    try {
+      fs.accessSync(file, fs.constants.X_OK);
+      return file;
+    } catch {}
+  }
+  return "rex";
+}
+
+export const REX_CLI = findCli();
 
 /**
  * This pane's Rex session. Newer Rex builds set only REX_BLOCK in a pane, so
@@ -15,7 +37,7 @@ export const REX_BLOCK = process.env.REX_BLOCK;
 function findSession(): string | undefined {
   if (process.env.REX_SESSION || !REX_BLOCK) return process.env.REX_SESSION;
   try {
-    const out = execFileSync("rex", ["--autostart=false", "block", "inspect", REX_BLOCK, "--json"], {
+    const out = execFileSync(REX_CLI, ["--autostart=false", "block", "inspect", REX_BLOCK, "--json"], {
       timeout: 3_000,
       maxBuffer: 16 * 1024 * 1024,
       stdio: ["ignore", "pipe", "ignore"],
@@ -53,7 +75,7 @@ export interface RexBlock {
 export function rex(args: string[], timeoutMs = 10_000, server?: string): Promise<string> {
   const pre = server ? ["-S", server] : [];
   return new Promise((resolve, reject) => {
-    execFile("rex", ["--autostart=false", ...pre, ...args], { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+    execFile(REX_CLI, ["--autostart=false", ...pre, ...args], { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (error) reject(new Error((stderr || error.message).trim()));
       else resolve(stdout);
     });

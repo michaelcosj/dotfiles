@@ -445,16 +445,30 @@ export function createBridge(pi: any, opts: { runtimeDir?: string } = {}) {
     }
     server = net.createServer(attach);
     server.on("error", (error) => bridge.broadcast("editor", "error", { message: error.message }));
+    // Bind to a private name, then rename it into place. server.close()
+    // unlinks the path it bound (libuv does this), so binding socketPath
+    // directly would delete a replacement socket another pi made there.
+    // After the rename, close() unlinks only the private name, which is gone;
+    // stop() removes socketPath itself, and only if it is still ours.
+    // Short name: macOS caps socket paths at 104 bytes.
+    const bindPath = path.join(runtimeDir, `.${crypto.randomBytes(4).toString("hex")}`);
     await new Promise<void>((resolve, reject) => {
       server!.once("error", reject);
-      server!.listen(socketPath, () => {
+      server!.listen(bindPath, () => {
         server!.removeListener("error", reject);
         try {
-          fs.chmodSync(socketPath!, 0o600);
-        } catch {}
+          fs.chmodSync(bindPath, 0o600);
+          fs.renameSync(bindPath, socketPath!);
+        } catch (error) {
+          server!.close();
+          return reject(error);
+        }
         socketIno = fs.statSync(socketPath!, { throwIfNoEntry: false })?.ino;
         resolve();
       });
+    }).catch((error) => {
+      server = undefined;
+      throw error;
     });
     // After a reload, remote children reconnect through the kept listener.
     if (g.__piBridgeRemote) g.__piBridgeRemote.attach = (s) => attach(s, true);

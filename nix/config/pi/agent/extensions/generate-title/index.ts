@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { uuidv7, type Api, type Model } from "@earendil-works/pi-ai";
 import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { rex } from "../lib/rex.js";
+import { rex, REX_CLI } from "../lib/rex.js";
 import { cleanTitle, conversationFromBranch, parseModelSpec, resolveConfig, REX_LABEL_PREFIX, rexLabel, splitModel, titlePrompt, type Thinking } from "./title.ts";
 
 const TIMEOUT_MS = 30_000;
@@ -61,7 +61,7 @@ export default function generateTitle(pi: ExtensionAPI) {
     lastLabel = undefined;
     // On quit, Pi exits before queued promises run. Start a detached process now; it outlives Pi.
     try {
-      const child = spawn("rex", ["--autostart=false", "block", "rename", block, originalLabel ?? ""], { detached: true, stdio: "ignore" });
+      const child = spawn(REX_CLI, ["--autostart=false", "block", "rename", block, originalLabel ?? ""], { detached: true, stdio: "ignore" });
       child.on("error", () => {});
       child.unref();
     } catch {}

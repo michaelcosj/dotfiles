@@ -5,7 +5,8 @@ local bridge = require("config.agent-bridge.bridge")
 local context = require("config.agent-bridge.context")
 local events = require("config.agent-bridge.events")
 -- herdr inside Herdr, Rex inside a Rex pane
-local backend = vim.env.HERDR_WORKSPACE_ID == nil and vim.env.REX_SESSION ~= nil
+-- (config.rex finds REX_SESSION from REX_BLOCK when Rex sets only the block)
+local backend = vim.env.HERDR_WORKSPACE_ID == nil and require("config.rex").session ~= nil
 		and require("config.agent-bridge.rex")
 	or require("config.agent-bridge.herdr")
 local ui = require("config.agent-bridge.ui")
