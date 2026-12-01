@@ -24,6 +24,10 @@
     # Not nixpkgs-linux: the Mac installs it too, and unstable has no x86_64-darwin.
     herdr.inputs.nixpkgs.follows = "nixpkgs";
 
+    # Contabo Git pager; no dependency on Hunk in the Mac profile.
+    hunk.url = "github:modem-dev/hunk";
+    hunk.inputs.nixpkgs.follows = "nixpkgs-linux";
+
     # Rex Linux (rex-rune), a native Linux Rex client; Fedora desktop only.
     # Keep its own nixpkgs: the build needs a newer Rust and Zig. Update with:
     # nix flake update rex-rune
@@ -51,6 +55,7 @@
       home-manager,
       home-manager-linux,
       herdr,
+      hunk,
       hex,
       rex,
       rex-rune,
@@ -77,6 +82,7 @@
           extraSpecialArgs = {
             inherit
               herdr
+              hunk
               hex
               rex
               rex-rune

@@ -1,6 +1,14 @@
 # The Contabo logins run development tools and Rex, not the app services.
-{ config, lib, pkgs, ... }:
+{ config, hunk, lib, pkgs, ... }:
 {
+  imports = [ hunk.homeManagerModules.default ];
+
+  programs.delta.enable = lib.mkForce false;
+  programs.hunk = {
+    enable = true;
+    enableGitIntegration = true;
+  };
+
   services.rex.tailscale = {
     enable = true;
     hostname = config.home.username;
