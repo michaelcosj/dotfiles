@@ -32,7 +32,7 @@ table inet devbox_local_access {
     type filter hook output priority -10; policy accept;
     fib daddr type local meta skuid $work tcp dport { 4400, 443 } counter reject with tcp reset
     fib daddr type local meta skuid { $personal, $work } tcp dport 8317 counter reject with tcp reset
-    fib daddr type local meta skuid $personal tcp dport 8318 counter reject with tcp reset
+    fib daddr type local meta skuid $personal tcp dport { 8318, 8319 } counter reject with tcp reset
   }
 }
 EOF
@@ -67,4 +67,12 @@ chown cliproxyapi:cliproxyapi /var/lib/cliproxyapi/config.yaml
 install -m 0644 "$self"/config/cliproxyapi.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now cliproxyapi.service
+if ! id cliproxy-gateway >/dev/null 2>&1; then
+  useradd --system --user-group --no-create-home --shell /usr/sbin/nologin cliproxy-gateway
+fi
+[[ $(id -Gn cliproxy-gateway) == cliproxy-gateway ]]
+install -m 0644 "$self"/config/cliproxy-gateway.conf /etc/devbox/
+install -m 0644 "$self"/config/cliproxy-gateway.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now cliproxy-gateway.service
 echo 'Staged locally without live proxy credentials or published routes.'

@@ -135,6 +135,14 @@
         };
       };
 
+      packages.x86_64-linux.contabo-services = import ./devbox {
+        pkgs = import nixpkgs-linux {
+          system = "x86_64-linux";
+          config.allowUnfree = true;
+        };
+        contabo = true;
+      };
+
       packages.x86_64-linux.tailscale-client = import ./tailscale-client {
         pkgs = import nixpkgs-linux { system = "x86_64-linux"; };
       };

@@ -84,21 +84,23 @@ filtering they might need relay connections. Check connectivity if latency chang
 
 Apply `michael-devbox@contabo` and `synth-devbox@contabo` first. Verify both
 key-only SSH logins and personal sudo. On the fresh replacement host, use the
-same pinned package with the staging installer:
+Contabo package with the staging installer:
 
 ```sh
-nix build "$HOME/.dotfiles/nix#devbox-services" \
-  --out-link "$HOME/.local/opt/devbox-services"
-sudo "$HOME/.local/opt/devbox-services/bin/setup-contabo-stage" \
+nix build "$HOME/.dotfiles/nix#contabo-services" \
+  --out-link "$HOME/.local/opt/contabo-services"
+sudo "$HOME/.local/opt/contabo-services/bin/setup-contabo-stage" \
   --ssh-key-access-confirmed
 ```
 
 It installs the existing Doop deployment with tighter cgroup limits and a
 separate native CLIProxyAPI unit with a generated test key, no provider state,
-and management disabled. Host-level Tailscale starts but does not enroll.
-There is no Serve or Cloudflare publication. The UID-based firewall rules are
-for local connections; tailnet policy and the proxy's path filter are separate
-requirements before exposing either service. Keep SSH recovery unchanged until
+and management disabled. Work clients can use the local API-only gateway at
+`http://127.0.0.1:8319/v1` with an API key. Do not publish the raw backend port
+`8317`; the gateway accepts only normalized `/v1` paths. Host-level Tailscale
+starts but does not enroll. There is no Serve or Cloudflare publication. The
+UID-based firewall rules are for local connections; tailnet policy is a
+separate requirement before exposing either service. Keep SSH recovery unchanged until
 verified console recovery. Do not use this installer to replace existing
 Doop or proxy state.
 

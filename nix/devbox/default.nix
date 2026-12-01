@@ -1,7 +1,8 @@
 # Ubuntu owns the kernel, SSH and firewall. Nix pins service tools and source.
-{ pkgs }:
+{ pkgs, contabo ? false }:
 let
-  revision = "984883c56b6b3e4a86a138291cce174067ddbf85";
+  # Match the actual source host release for the production data migration.
+  revision = if contabo then "07a5f6a324e918a935a99e1d210801ae89f4d2b9" else "984883c56b6b3e4a86a138291cce174067ddbf85";
   publicHost = "doop.michaelosajeh.com";
   runtime = pkgs.symlinkJoin {
     name = "devbox-service-runtime";
@@ -17,10 +18,10 @@ let
   };
   source = pkgs.fetchzip {
     url = "https://github.com/kgoedecke/doop/archive/${revision}.tar.gz";
-    hash = "sha256-lT8kGExVJGXO5ku224s69l/8yN7GQMILQ4EoBfdBhcA=";
+    hash = if contabo then "sha256-lrukGTWol6/Bggokc7nyJQR5TEHAcyj0j6USlaRCCN8=" else "sha256-lT8kGExVJGXO5ku224s69l/8yN7GQMILQ4EoBfdBhcA=";
   };
 in
-pkgs.runCommand "devbox-services" { } ''
+pkgs.runCommand (if contabo then "contabo-services" else "devbox-services") { } ''
   mkdir -p "$out/bin"
   cp -r ${./config} "$out/config"
   chmod u+w "$out/config"
@@ -34,10 +35,14 @@ pkgs.runCommand "devbox-services" { } ''
     --subst-var-by revision ${revision} \
     --subst-var-by source ${source} \
     --subst-var-by self "$out"
-  substitute ${./config/cliproxyapi.service.in} "$out/config/cliproxyapi.service" \
-    --subst-var-by cliproxyapi ${pkgs.cliproxyapi}
-  substitute ${./setup-contabo-stage.sh} "$out/bin/setup-contabo-stage" \
-    --subst-var-by self "$out"
+  ${pkgs.lib.optionalString contabo ''
+    substitute ${./config/cliproxyapi.service.in} "$out/config/cliproxyapi.service" \
+      --subst-var-by cliproxyapi ${pkgs.cliproxyapi}
+    substitute ${./config/cliproxy-gateway.service.in} "$out/config/cliproxy-gateway.service" \
+      --subst-var-by nginx ${pkgs.nginx}
+    substitute ${./setup-contabo-stage.sh} "$out/bin/setup-contabo-stage" \
+      --subst-var-by self "$out"
+  ''}
   substitute ${./connect-doop.sh} "$out/bin/connect-doop-tailnet" \
     --subst-var-by runtime ${runtime}
   substitute ${./connect-opencode.sh} "$out/bin/connect-opencode-tailnet" \

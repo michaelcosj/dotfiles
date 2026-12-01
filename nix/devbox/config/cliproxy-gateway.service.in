@@ -1,0 +1,27 @@
+[Unit]
+Description=CLIProxyAPI model API only
+Requires=devbox-local-access.service
+Wants=cliproxyapi.service
+After=devbox-local-access.service cliproxyapi.service
+
+[Service]
+User=cliproxy-gateway
+Group=cliproxy-gateway
+RuntimeDirectory=cliproxy-gateway
+RuntimeDirectoryMode=0700
+ExecStart=@nginx@/bin/nginx -p /run/cliproxy-gateway/ -c /etc/devbox/cliproxy-gateway.conf
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target
