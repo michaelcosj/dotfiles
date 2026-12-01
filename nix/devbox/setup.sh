@@ -76,7 +76,9 @@ PY
     bash -e -c 'cd "$1"; bun install --frozen-lockfile; bun run build' -- "$release"
   touch "$release/.ready"
   chown -R root:doop "$release"
-  chmod -R go-w "$release"
+  # The caller can have a restrictive umask. Doop still needs group read and
+  # directory traversal after the release owner changes to root.
+  chmod -R g+rX,go-w "$release"
 fi
 
 # Stop the original personal service before making a consistent data copy.
