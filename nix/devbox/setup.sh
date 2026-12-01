@@ -67,8 +67,11 @@ import sys
 p = Path(sys.argv[1])
 s = p.read_text()
 old = 'server.listen(PORT, () => {'
-assert s.count(old) == 1, 'Upstream listener changed; review before deployment'
-p.write_text(s.replace(old, "server.listen(PORT, '127.0.0.1', () => {"))
+if s.count(old) == 1:
+    p.write_text(s.replace(old, "server.listen(PORT, '127.0.0.1', () => {"))
+else:
+    assert s.count('server.listen({ port: PORT, host: HOST }, () => {') == 1, 'Upstream listener changed; review before deployment'
+    assert s.count('const HOST = env.HOST') == 1, 'Upstream HOST configuration changed'
 PY
   # $1 is expanded by the child shell, not the installer.
   # shellcheck disable=SC2016
@@ -106,7 +109,7 @@ s = p.read_text() if p.exists() else (old.read_text() if old.exists() else '')
 values = dict(line.split('=', 1) for line in s.splitlines() if line and not line.startswith('#') and '=' in line)
 values.setdefault('BETTER_AUTH_SECRET', secrets.token_hex(32))
 values.setdefault('BETTER_AUTH_URL', 'http://localhost:4400')
-values.update(NODE_ENV='production', PORT='4400',
+values.update(NODE_ENV='production', PORT='4400', HOST='127.0.0.1',
     CHROME_PATH='/opt/devbox-runtime/bin/chromium', CHROME_NO_SANDBOX='1',
     FONTCONFIG_FILE='/etc/doop/fonts.conf', XDG_CACHE_HOME='/var/lib/doop/cache',
     XDG_CONFIG_HOME='/var/lib/doop/cache/config',
