@@ -1,0 +1,9 @@
+[Unit]
+Description=Protect local devbox service ports from other login accounts
+Before=doop.service cliproxyapi.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/devbox/local-access.nft
+ExecReload=/usr/sbin/nft -f /etc/devbox/local-access.nft

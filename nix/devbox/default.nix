@@ -34,6 +34,10 @@ pkgs.runCommand "devbox-services" { } ''
     --subst-var-by revision ${revision} \
     --subst-var-by source ${source} \
     --subst-var-by self "$out"
+  substitute ${./config/cliproxyapi.service.in} "$out/config/cliproxyapi.service" \
+    --subst-var-by cliproxyapi ${pkgs.cliproxyapi}
+  substitute ${./setup-contabo-stage.sh} "$out/bin/setup-contabo-stage" \
+    --subst-var-by self "$out"
   substitute ${./connect-doop.sh} "$out/bin/connect-doop-tailnet" \
     --subst-var-by runtime ${runtime}
   substitute ${./connect-opencode.sh} "$out/bin/connect-opencode-tailnet" \
