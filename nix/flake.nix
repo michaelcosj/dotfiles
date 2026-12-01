@@ -151,6 +151,28 @@
             ./home/personal.nix
           ];
         };
+        "michael-devbox@contabo" = mkLinuxHome {
+          username = "michael-devbox";
+          host = "contabo";
+          modules = [
+            ./home/linux/contabo.nix
+            ./home/personal.nix
+          ];
+        };
+        "synth-devbox@contabo" = mkLinuxHome {
+          username = "synth-devbox";
+          host = "contabo";
+          modules = [
+            ./home/linux/contabo.nix
+            {
+              programs.git.settings.user = {
+                name = "michael";
+                email = "michael@synthally.com";
+                useConfigOnly = true;
+              };
+            }
+          ];
+        };
         "work@devbox" = mkLinuxHome {
           username = "work";
           host = "devbox";
