@@ -41,7 +41,7 @@ mv -T "$rules" /etc/devbox/local-access.nft
 install -m 0644 "$self"/config/devbox-local-access.service /etc/systemd/system/
 install -m 0644 "$self"/config/contabo-doop.conf /etc/systemd/system/doop.service.d/50-contabo.conf
 systemctl daemon-reload
-systemctl start devbox-local-access.service
+systemctl reload-or-restart devbox-local-access.service
 
 # Reuse the tested SSH, firewall, Doop, Tailscale daemon, and backup setup.
 "$self"/bin/setup-devbox-services --ssh-key-access-confirmed
