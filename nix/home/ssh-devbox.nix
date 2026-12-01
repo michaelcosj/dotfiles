@@ -7,10 +7,18 @@
     settings = {
       devbox = {
         HostName = "devbox.danio-wezen.ts.net";
-        User = "m";
+        User = "michael-devbox";
       };
       devbox-work = {
         HostName = "devbox.danio-wezen.ts.net";
+        User = "synth-devbox";
+      };
+      devbox-legacy = {
+        HostName = "devbox-legacy.danio-wezen.ts.net";
+        User = "m";
+      };
+      devbox-legacy-work = {
+        HostName = "devbox-legacy.danio-wezen.ts.net";
         User = "work";
       };
     };
