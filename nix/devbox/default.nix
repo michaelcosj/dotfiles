@@ -40,6 +40,8 @@ pkgs.runCommand (if contabo then "contabo-services" else "devbox-services") { } 
       --subst-var-by cliproxyapi ${pkgs.cliproxyapi}
     substitute ${./config/cliproxy-gateway.service.in} "$out/config/cliproxy-gateway.service" \
       --subst-var-by nginx ${pkgs.nginx}
+    substitute ${./config/cliproxy-quota.service.in} "$out/config/cliproxy-quota.service" \
+      --subst-var-by runtime ${runtime}
     substitute ${./setup-contabo-stage.sh} "$out/bin/setup-contabo-stage" \
       --subst-var-by self "$out"
   ''}

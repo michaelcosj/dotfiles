@@ -1,0 +1,29 @@
+[Unit]
+Description=Read-only CLIProxyAPI subscription quotas
+After=cliproxyapi.service
+
+[Service]
+DynamicUser=yes
+User=cliproxy-quota
+Group=cliproxy-gateway
+LoadCredential=management-key:/etc/devbox/cliproxy-quota.key
+RuntimeDirectory=cliproxy-quota
+RuntimeDirectoryMode=0750
+UMask=0007
+ExecStart=@runtime@/bin/bun /etc/devbox/cliproxy-quota.ts
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

@@ -104,6 +104,50 @@ separate requirement before exposing either service. Keep SSH recovery unchanged
 verified console recovery. Do not use this installer to replace existing
 Doop or proxy state.
 
+### Optional T3 Code quota source
+
+On an existing Contabo deployment, restrict the proxy's tailnet ingress to the
+same normalized `/v1` paths as the work gateway, with a 404 fallback. Do this
+before enabling the local quota route: the tailnet ingress must not forward it.
+
+- Put the existing CLIProxyAPI management key in `/etc/devbox/cliproxy-quota.key`
+  (root-owned, mode `0600`). Use the original key, not the bcrypt hash.
+- Install `cliproxy-quota.ts` in `/etc/devbox/` and the generated
+  `cliproxy-quota.service` in `/etc/systemd/system/`. Reload systemd and enable
+  the service. It reads the key through systemd credentials and serves only
+  sanitized quota JSON over a Unix socket.
+- Install `cliproxy-quota-route.conf` in `/etc/devbox/cliproxy-gateway.d/` and
+  the updated `cliproxy-gateway.conf` in `/etc/devbox/`. Validate and reload
+  Nginx. Both `/t3-quota` and `/v0/management/*` must return 404 on the tailnet.
+- In T3 Code, use **Add HTTP source** without a token:
+  `http://127.0.0.1:8319/t3-quota` on Contabo or
+  `http://127.0.0.1:8317/t3-quota` through the legacy work bridge.
+  This source reports limits only; it cannot redeem reset credits.
+
+#### Native T3 limits and pacing (optional)
+
+The same adapter can serve T3 Code's **Add hub** protocol from its quota
+cache. Add `LoadCredential=hub-key:/etc/devbox/cliproxy-usage-hub.key` to a
+`cliproxy-quota.service` drop-in. The file must be root-owned, mode `0600`,
+and contain a separate random 32-byte key encoded as 64 hex digits. Never
+use the actual proxy management key for this setting.
+
+With that credential present, the adapter listens on loopback port `18320`.
+Set the native hub URL in the Contabo T3 environment to
+`http://127.0.0.1:18320/t3-usage-hub` and use the separate quota key. After
+checking the native cards and pacing lines, disable the old HTTP source in
+that environment. Do not change the provider's inference endpoint. Do not
+add this listener or any of its paths to Nginx or Tailscale Serve. A remote
+legacy environment needs a separate, work-account-restricted connection;
+its existing inference bridge is not changed by this setup.
+
+The listener returns synthetic account IDs, cached quota fields, and the
+expiry times of available Codex reset credits. T3 Code shows the count and
+next expiry. Credit IDs are display-only. T3 Code can show a reset button,
+but the listener rejects redemption. Redeem credits outside this adapter.
+The listener never forwards requests or exposes auth file contents. The
+normal HTTP source stays available for rollback.
+
 ## What is reproducible
 
 - Nix package versions are pinned by `nix/flake.lock` (`nixpkgs-linux`).
