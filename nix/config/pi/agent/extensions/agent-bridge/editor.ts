@@ -1,5 +1,5 @@
-// The editor plugin: Neovim <-> pi (nvim/lua/config/agent-bridge). Edit and
-// plan review, open_in_editor, follow, ambient editor context, notes, and
+// The editor plugin: Neovim <-> pi (nvim/lua/config/agent-bridge). Edit
+// review, open_in_editor, follow, ambient editor context, notes, and
 // the "nvim" part of the widget above pi's editor.
 import fs from "node:fs";
 import path from "node:path";
@@ -285,61 +285,6 @@ export function registerEditor(pi: any, bridge: Bridge, hooks: EditorHooks = {})
         },
       ],
     };
-  });
-
-  // ---- plan review: plans are Markdown files with CriticMarkup comments ----
-
-  pi.registerTool({
-    name: "submit_plan",
-    label: "Submit plan",
-    description:
-      "Ask the user to review a plan you wrote to a Markdown file. Opens it in the user's Neovim, where they comment inline with CriticMarkup, and waits for them to approve or request changes.",
-    promptSnippet: "Submit a Markdown plan file for the user's review in Neovim and wait for approval",
-    promptGuidelines: [
-      "When you write a plan for the user to review before implementing, save it as a Markdown file and call submit_plan with its path. Do not start implementing until submit_plan returns approved.",
-    ],
-    parameters: Type.Object({
-      path: Type.String({ description: "Path to the Markdown plan file" }),
-      summary: Type.Optional(Type.String({ description: "One line on what changed since the last review" })),
-    }),
-    async execute(_id: string, params: any, signal: AbortSignal, _onUpdate: any, ctx: any) {
-      const file = path.resolve(cwdOf(ctx), params.path);
-      if (!fs.existsSync(file)) throw new Error(`No plan file at ${file}`);
-      const result = await askEditor("review_plan", { path: file, summary: params.summary }, signal, "Review the plan in Neovim", "plan review");
-      if (!result)
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Neovim isn't connected, so the plan wasn't opened for review. Tell the user the plan is at ${file}, ask them to review it (they can comment inline with CriticMarkup), and wait for their reply before implementing.`,
-            },
-          ],
-          details: { decision: "unavailable", path: file },
-        };
-      if (result.aborted) throw new Error("Plan review was cancelled");
-      const comments: { quote?: string; comment: string; line?: number }[] = Array.isArray(result.comments) ? result.comments : [];
-      const lines: string[] = [];
-      if (result.decision === "approve") {
-        lines.push("The user approved the plan.");
-        if (comments.length) lines.push("They left these comments; take them into account while implementing:");
-      } else {
-        lines.push(
-          "The user requested changes to the plan. Revise the plan file, then call submit_plan again.",
-          "Comments are CriticMarkup in the file: {==quoted text==}{>>comment<<} is on a span; {>>comment<<} alone is a general comment there. Comments starting with 'pi:' are yours.",
-          "Resolve a comment by changing the plan and removing its markup (keep the quoted text unless the change replaces it), or answer it inline with {>>pi: your reply<<} right after it, leaving the user's comment in place.",
-        );
-      }
-      if (result.edited) lines.push("They also edited the plan text directly; re-read the file.");
-      for (const c of comments) {
-        const where = c.line ? `line ${c.line}` : "";
-        lines.push(`- ${where}${c.quote ? `${where ? ", " : ""}on "${c.quote}"` : ""}: ${c.comment}`);
-      }
-      if (typeof result.message === "string" && result.message.trim()) lines.push(`Their note: ${result.message.trim()}`);
-      return {
-        content: [{ type: "text", text: lines.join("\n") }],
-        details: { decision: result.decision, path: file, comments: comments.length },
-      };
-    },
   });
 
   // ---- jump to code: open a file at a line in the user's Neovim ----

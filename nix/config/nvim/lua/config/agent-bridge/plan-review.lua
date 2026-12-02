@@ -1,4 +1,4 @@
--- Reviewing a plan pi submitted with submit_plan: it opens in a tab with
+-- Review requests from older Pi extensions open a plan in a tab with
 -- CriticMarkup hidden; comment inline, then approve or request changes.
 local cm = require("config.criticmarkup")
 

@@ -6,7 +6,7 @@ Give a live, hands-free tour of the features in my dotfiles (`~/.dotfiles`). Run
 
 ## Rules
 
-- **No user input.** Do not use `questionnaire`, `submit_plan`, or anything else that blocks until I answer or approve. Do not ask for confirmation between stages; go straight on.
+- **No user input.** Do not use `questionnaire` or anything else that blocks until I answer or approve. Do not ask for confirmation between stages; go straight on.
 - **Safe and reversible.** Put demo files in a new folder under `/tmp/dotfiles-demo/`. Do not edit the repo, commit, push, rebuild, or change `~/.pi`, `~/.codex`, Rex settings or my workspace. Close every pane, tab, job and agent that you start.
 - **Check before you show.** Read the file a feature lives in and give its path. If a feature is not available here (not in Rex, no Neovim connected, no browse MCP), say so in one line and skip it.
 - **Narrate briefly.** Before each step, say in one line what you will show. After it, say in one line what happened. Leave each visible result on screen for a few seconds (`sleep 3`) before you go on or clean it up.
@@ -27,7 +27,7 @@ Find the platform: `uname`, `$REX_SESSION`, `$REX_BLOCK`, `rex whoami --json`, w
 
 2. **Neovim and pi** (`nix/config/nvim/lua/config/agent-bridge/`, `pi/agent/extensions/agent-bridge/editor.ts`): only if an editor is connected.
    - `open_in_editor`: show `nix/config/rex/init.lua` at the Ctrl+A prefix, then the `editorFocused` function in `pi/agent/extensions/agent-bridge/agents/ui.ts`.
-   - Edit review: write a small file in `/tmp/dotfiles-demo/`, change it, and open it in the editor to show the change. Mention `:AgentChanges` and the plan review with CriticMarkup in one line each; do not start a review.
+   - Edit review: write a small file in `/tmp/dotfiles-demo/`, change it, and open it in the editor to show the change. Mention `:AgentChanges` in one line; do not start a review.
 
 3. **pi extensions** (`nix/config/pi/agent/extensions/`)
    - `background`: start `for i in 1 2 3; do echo tick $i; sleep 2; done` with notify, show its log while it runs, and report its exit.
