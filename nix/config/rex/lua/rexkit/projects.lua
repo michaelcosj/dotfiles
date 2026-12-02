@@ -165,11 +165,22 @@ function M.open(name, from_session)
 	error("no project named " .. tostring(name))
 end
 
+-- Copy the foreground program, not its arguments or agent conversation ID.
+local skip_programs = {
+	fish = true, zsh = true, bash = true, sh = true, dash = true, nu = true, login = true,
+	sudo = true, ssh = true, rm = true, ["darwin-rebuild"] = true, ["nix-rebuild"] = true, man = true, less = true,
+}
+
+local function snippet_command(session_id, block_id)
+	local ok, result = pcall(util.call, "block.method", { session_id = session_id, block_id = block_id, method = "process" })
+	local foreground = ok and result and result.foreground
+	local name = foreground and util.basename((foreground.argv0 or foreground.name or ""):gsub("^%-", ""))
+	return name and name:match("^[%w_][%w_.+-]*$") and not skip_programs[name] and name or nil
+end
+
 -- The session's tabs as a projects.lua entry, to paste in.
 function M.snippet(session_id)
 	local view = util.call("session.view", { session_id = session_id })
-	local restore = require("rexkit.restore")
-	local cfg = restore.config()
 	local tabs, root = {}, nil
 	for _, w in ipairs(view.windows or {}) do
 		local tiled
@@ -179,11 +190,10 @@ function M.snippet(session_id)
 		if tiled then
 			local panes = {}
 			for _, b in ipairs(tiled.blocks or {}) do
-				local e = restore.describe(cfg, { session_id = session_id, label = view.label }, b)
 				local pwd = util.call("block.method", { session_id = session_id, block_id = b.block_id, method = "pwd" })
 				local cwd = pwd and pwd.pwd and pwd.pwd:match("^file://[^/]*(/.*)$")
 				root = root or cwd
-				panes[b.block_id] = { cmd = e and e.mode == "run" and not e.agent and e.command or (e and e.program), cwd = cwd }
+				panes[b.block_id] = { cmd = snippet_command(session_id, b.block_id), cwd = cwd }
 			end
 			-- cwd relative to the project root, which is the first pane's
 			for _, p in pairs(panes) do

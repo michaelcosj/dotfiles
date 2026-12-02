@@ -1,11 +1,10 @@
--- Small helpers shared by restore and the sessioniser.
+-- Small helpers for Rex actions and layouts.
 local M = {}
 
 local home = os.getenv("HOME") or ""
 
 M.home = home
 M.config_dir = (os.getenv("XDG_CONFIG_HOME") or (home .. "/.config")) .. "/rex"
-M.state_dir = (os.getenv("XDG_STATE_HOME") or (home .. "/.local/state")) .. "/rex"
 
 -- rex.call that raises on failure (rex.call returns nil and a message), and
 -- attaches to a session the first time a call needs it.
@@ -42,45 +41,7 @@ function M.parent(path)
 	return path:gsub("/$", ""):match("^(.*)/[^/]+$") or "/"
 end
 
--- Single-quote for sh and fish alike.
-function M.quote(s)
-	return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
-end
-
-function M.mkdir(dir)
-	rex.exec({ "mkdir", "-p", dir })
-end
-
-function M.read_file(path)
-	local f = io.open(path, "r")
-	if not f then return nil end
-	local s = f:read("*a")
-	f:close()
-	return s
-end
-
--- Written beside the target and renamed over it, so readers never see half a file.
-function M.write_file(path, data)
-	M.mkdir(M.parent(path))
-	local tmp = path .. ".tmp"
-	local f = assert(io.open(tmp, "w"))
-	f:write(data)
-	f:close()
-	assert(os.rename(tmp, path))
-end
-
-function M.read_json(path)
-	local s = M.read_file(path)
-	if not s or s == "" then return nil end
-	local ok, v = pcall(rex.json.decode, s)
-	return ok and v or nil
-end
-
-function M.write_json(path, value)
-	M.write_file(path, rex.json.encode(value))
-end
-
--- A glob ("sudo *", "nvim*") as an anchored Lua pattern.
+-- A glob as an anchored Lua pattern.
 function M.glob(pattern)
 	local p = pattern:gsub("[%^%$%(%)%%%.%[%]%+%-]", "%%%0"):gsub("%*", ".*"):gsub("%?", ".")
 	return "^" .. p .. "$"

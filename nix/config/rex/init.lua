@@ -32,14 +32,12 @@ rex.bind("ctrl+a>shift+.", "client.tab.move", { direction = "forward" })
 rex.bind("ctrl+a>s", "session.switch")
 rex.bind("ctrl+a>shift+s", "session.switch")
 
--- Session restore and the project sessioniser (lua/rexkit, configured by
--- projects.lua and restore.lua). bin/rex-watch.lua, started beside the
--- server, saves snapshots and resumes them after a restart.
+-- Project sessioniser and native program resume.
 local rex_dir = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/rex"
 package.path = rex_dir .. "/lua/?.lua;" .. package.path
 
-local util = require("rexkit.util")
-local restore = require("rexkit.restore")
+require("rexkit.native_resume")
+
 local projects = require("rexkit.projects")
 local ui = require("rexkit.ui")
 
@@ -49,11 +47,22 @@ rex.action({
 	description = "Pick a project to open as a session, or switch to its open session.",
 	category = "Projects",
 	run = function(ctx)
-		assert(ctx.session_id, "project_pick needs a session")
-		ui.present(ctx.session_id, { "/bin/sh", ui.bin .. "/rex-pick", "projects" }, {
-			label = "projects",
-			bounds = { 0.2, 0.15, 0.6, 0.6 },
-		})
+		local projects_list = projects.list()
+		local items = {}
+		for i, item in ipairs(projects_list) do
+			items[i] = {
+				id = tostring(i),
+				title = item.name,
+				subtitle = item.root or "Session",
+				icon = item.root and "folder" or "terminal",
+				detail = item.session and "Open" or nil,
+			}
+		end
+		local choice = ui.pick({ title = "Open project", placeholder = "Filter projects and sessions", items = items })
+		if not choice then return end
+		local item = projects_list[tonumber(choice)]
+		local sid, switched = projects.open_item(item, ctx.session_id)
+		return ui.picked_session(sid, item.name, switched)
 	end,
 })
 
@@ -88,62 +97,6 @@ rex.action({
 	end,
 })
 
-rex.action({
-	name = "restore_save",
-	title = "Save Restore Snapshot",
-	category = "Restore",
-	run = function()
-		return { saved = restore.save() }
-	end,
-})
-
--- Called by `rex-pick restore` with the sessions the user kept selected.
-rex.action({
-	name = "restore_selected",
-	title = "Resume Selected Sessions",
-	category = "Restore",
-	args = { type = "object", properties = { ids = { type = "string" } }, required = { "ids" } },
-	run = function(_, args)
-		local keep = {}
-		for id in args.ids:gmatch("[^,]+") do keep[id] = true end
-		local pending = util.read_json(util.state_dir .. "/pending.json") or {}
-		local chosen = {}
-		for _, e in ipairs(pending) do
-			if keep[e.session_id] then table.insert(chosen, e) end
-		end
-		local done = restore.apply(chosen)
-		local snap = restore.unresumed()
-		if snap then restore.consume(snap) end
-		return { resumed = done }
-	end,
-})
-
-rex.action({
-	name = "restore_skip",
-	title = "Skip Restore",
-	category = "Restore",
-	run = function()
-		local snap = restore.unresumed()
-		if snap then restore.consume(snap) end
-		return { skipped = snap ~= nil }
-	end,
-})
-
--- Resumes the last snapshot's panes that still sit at an idle shell, e.g.
--- after skipping the prompt.
-rex.action({
-	name = "restore_last",
-	title = "Resume Last Snapshot",
-	category = "Restore",
-	run = function()
-		local snap = restore.unresumed() or util.read_json(restore.last_path)
-		if not snap then return { resumed = 0 } end
-		local done = restore.apply(restore.pending(snap))
-		if not snap.resumed then restore.consume(snap) end
-		return { resumed = done }
-	end,
-})
-
 rex.bind("ctrl+a>f", "project_pick")
 
 -- Worktree sessions (lua/rexkit/worktrees.lua, bin/agent-worktree): a git
@@ -160,11 +113,18 @@ rex.action({
 		assert(ctx.session_id, "worktree_pick needs a session")
 		local project = worktrees.project_of(ctx.session_id)
 		assert(project, "this session is not in a git repository")
-		ui.present(ctx.session_id, { "/bin/sh", ui.bin .. "/rex-pick", "worktree" }, {
-			label = "worktrees",
-			bounds = { 0.25, 0.2, 0.5, 0.5 },
-			cwd = project.root,
+		local choice = ui.pick({
+			title = "Open worktree: " .. project.name,
+			placeholder = "Filter worktrees or type a new name",
+			confirm = "Create worktree",
+			items = worktrees.picker_items(project),
+			allow_other = true,
 		})
+		if not choice then return end
+		local name = type(choice) == "table" and choice.text:match("^%s*(.-)%s*$") or choice
+		if name == "" then return end
+		local sid, switched, label = worktrees.open_project(project, ctx.session_id, name)
+		return ui.picked_session(sid, label, switched)
 	end,
 })
 

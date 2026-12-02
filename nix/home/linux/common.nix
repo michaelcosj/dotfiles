@@ -30,7 +30,7 @@
     gcc
     # Pi installs extension packages with npm, even outside a project Node environment.
     nodejs
-    pi-coding-agent
+    (callPackage ../../pkgs/pi-coding-agent.nix { })
     svelte-language-server
     unar
   ];
@@ -55,31 +55,6 @@
   programs.rex.enable = true;
   services.rex.enable = true;
 
-  # Rex session restore (nix/config/rex/bin/rex-watch.lua): resumes what panes
-  # were running after the server restarts, then saves a snapshot every 15 s.
-  # It starts and stops with the server; launchd runs it on macOS (darwin.nix).
-  systemd.user.services.rex-watch = {
-    Unit = {
-      Description = "Rex session restore";
-      After = [ "rex.service" ];
-      BindsTo = [ "rex.service" ];
-    };
-    Service = {
-      # The server's own rex, on its default socket (same XDG_RUNTIME_DIR).
-      ExecStart = "${lib.getExe config.services.rex.package} --autostart=false do %h/.config/rex/bin/rex-watch.lua --all";
-      Restart = "on-failure";
-      RestartSec = 15;
-      # rex do exits 130 on SIGTERM (as for Ctrl-C). A normal stop is not a failure.
-      SuccessExitStatus = [ 130 ];
-    };
-    # rex.service: starts with the server. default.target: home-manager switch
-    # (sd-switch) starts new units through targets, so a switch starts it too
-    # without restarting the server.
-    Install.WantedBy = [
-      "rex.service"
-      "default.target"
-    ];
-  };
   nix = {
     package = pkgs.nix;
     gc.automatic = true;

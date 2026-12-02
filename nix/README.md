@@ -265,8 +265,33 @@ ending sessions. When ready to use a newly installed version, restart it:
 systemctl --user restart rex
 ```
 
-Restarting the server ends its sessions. If `rex server stop` was used, start
-it again with `systemctl --user start rex`.
+A server restart ends the running programs. Rex restores the saved layout
+and working directories, and starts only the programs allowed by
+[`native_resume.lua`](config/rex/lua/rexkit/native_resume.lua): Pi 1.7.0 or
+later, Claude Code with the Rex `SessionStart` hook, and plain Neovim.
+Neovim uses Resession to reopen saved buffers for the working directory.
+Other programs return to a shell. If `rex server stop` was used, start it
+again with `systemctl --user start rex`.
+
+Install the Claude Code hook separately for each account or Claude profile:
+
+```sh
+rex skill setup --agent claude --dry-run
+rex skill setup --agent claude
+```
+
+On the Mac, use the Rex CLI supplied with the running server. Fish adds it
+to `PATH` inside Rex. Check `rex config check` with the new CLI before
+restarting; it should list the `claude`, `nvim`, and `pi` rules without
+warnings. Codex and OpenCode are not enabled for program resume.
+
+For the first switch from the custom restore watcher, use a separate checkout
+for the build and config check: Rex reads the live checkout through a symlink.
+Wait for the host to be idle. Save the layout and any conversation IDs that
+you need to reopen, then stop the old watcher before changing the live
+checkout. Switch the configuration and restart only that host. Reopen saved
+conversations by hand if the old server did not record them for native resume.
+Do not run the old watcher and native resume together.
 
 For terminal programs launched through sudo, install the terminfo entry system-wide:
 

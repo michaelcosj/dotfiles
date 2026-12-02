@@ -22,7 +22,7 @@ Find the platform: `uname`, `$REX_SESSION`, `$REX_BLOCK`, `rex whoami --json`, w
    - Show the Ctrl+A key map from `init.lua` as a short table (do not press keys).
    - Live layout with the `rex` CLI, in this window: split a pane to the right that runs a small command (for example `rex run --split right --label demo -- sh -c 'eza --tree --level 2 ~/.dotfiles/nix/config/rex; sleep 15'`), then float it (`rex do pane_float_block block_id=…`), then close it. Show `rex capture` of that pane.
    - Projects (`projects.lua`): run `rex do project_list` and show the projects it finds. Do not open one.
-   - Session restore (`restore.lua`, `bin/rex-watch.lua`, the pi extension `rex-session.ts`): show the state file this pi wrote under `$XDG_STATE_HOME/rex/agents/`, and explain in two lines how pi resumes after a server restart.
+   - Native program resume (`lua/rexkit/native_resume.lua`): explain that Pi and Claude Code report session IDs, and Neovim restores buffers through Resession. Do not restart Rex or print saved resume commands.
    - Fedora only: Rex Rune (`home/linux/fedora.nix`, `nix/patches/rex-rune-local.patch`): the Charcoal Atelier theme, `interface.active_pane_outline_width`, and the XWayland wrapper for file drag and drop. Show the wrapper with `cat "$(command -v rex-rune)"`.
 
 2. **Neovim and pi** (`nix/config/nvim/lua/config/agent-bridge/`, `pi/agent/extensions/agent-bridge/editor.ts`): only if an editor is connected.

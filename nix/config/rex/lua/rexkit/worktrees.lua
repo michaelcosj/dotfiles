@@ -84,10 +84,21 @@ function M.items(project, all)
 	return items
 end
 
+-- Use Git's registered worktrees and retain the branch/ahead/dirty summary
+-- from agent-worktree, rather than listing the directories on disk.
+function M.picker_items(project)
+	local items = {}
+	for line in run({ "ls", "--repo", project.root }):gmatch("[^\n]+") do
+		local name, status = line:match("^(%S+)%s+(.+)$")
+		if name then
+			table.insert(items, { id = name, title = name, subtitle = status:gsub("%s+", " "), icon = "branch" })
+		end
+	end
+	return items
+end
+
 -- Creates the worktree (or finds it) and opens or switches to its session.
-function M.open(session_id, name, base)
-	local project = M.project_of(session_id)
-	if not project then error("this session is not in a git repository", 0) end
+function M.open_project(project, session_id, name, base)
 	local args = { "new", name, "--repo", project.root }
 	if base and base ~= "" then
 		table.insert(args, "--base")
@@ -98,6 +109,12 @@ function M.open(session_id, name, base)
 	local label = project.name .. ":" .. name
 	local sid, switched = projects.open_item({ name = label, root = path, tabs = project.tabs }, session_id)
 	return sid, switched, label
+end
+
+function M.open(session_id, name, base)
+	local project = M.project_of(session_id)
+	if not project then error("this session is not in a git repository", 0) end
+	return M.open_project(project, session_id, name, base)
 end
 
 -- Removes this session's worktree, then closes the session. Refusals from

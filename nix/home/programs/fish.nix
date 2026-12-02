@@ -54,6 +54,13 @@ in
 
   programs.fish = {
     enable = true;
+    shellInit = ''
+      # Claude Code's resume hook invokes rex by name. Rex for Mac supplies
+      # REX_BIN_DIR, but does not put it on the terminal's PATH.
+      if set -q REX_BIN_DIR[1]; and test -x "$REX_BIN_DIR/rex"
+        fish_add_path --path --prepend --move -- "$REX_BIN_DIR"
+      end
+    '';
     functions = {
       fish_prompt = ''
         set -l last_status $status
