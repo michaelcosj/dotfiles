@@ -172,7 +172,7 @@
           modules = [
             ./home/linux/devbox-login.nix
             {
-              programs.ssh.settings."bitbucket.org" = {
+              programs.ssh.settings."bitbucket.org ssh.bitbucket.org" = {
                 User = "git";
                 IdentityFile = "~/.ssh/id_ed25519_bitbucket";
                 IdentitiesOnly = "yes";
