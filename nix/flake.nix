@@ -171,6 +171,7 @@
           username = "synth-devbox";
           modules = [
             ./home/linux/devbox-login.nix
+            ./home/linux/docker-rootless.nix
             {
               programs.ssh.settings."bitbucket.org ssh.bitbucket.org" = {
                 User = "git";

@@ -2,7 +2,7 @@
 # Ubuntu host prerequisites only. Docker itself and its user unit come from Nix.
 set -euo pipefail
 fail() { echo "Error: $*" >&2; exit 1; }
-[[ $EUID -eq 0 && $# -eq 1 ]] || fail "Usage: sudo bash $0 ACCOUNT"
+[[ $EUID -eq 0 && $# -ge 1 && $# -le 2 ]] || fail "Usage: sudo bash $0 ACCOUNT [TOOLS_PROFILE]"
 source /etc/os-release
 [[ $ID == ubuntu ]] || fail "This script supports Ubuntu only."
 account=$1
@@ -10,7 +10,9 @@ account_entry=$(getent passwd "$account") || fail "Unknown account: $account"
 account_uid=$(cut -d: -f3 <<< "$account_entry")
 account_home=$(cut -d: -f6 <<< "$account_entry")
 [[ $account_uid -ne 0 ]] || fail "Choose a non-root account."
-rootlesskit_bin=$(readlink -f "$account_home/.nix-profile/bin/rootlesskit")
+# A staged generation can supply the tools without switching the live profile.
+tools_profile=${2:-"$account_home/.nix-profile"}
+rootlesskit_bin=$(readlink -f "$tools_profile/bin/rootlesskit")
 case "$rootlesskit_bin" in
   /nix/store/*-rootlesskit-*/bin/rootlesskit) ;;
   *) fail "Apply the account's Nix Docker configuration first; rootlesskit is not in its profile." ;;
@@ -28,7 +30,7 @@ fi
 
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 install -y --no-install-recommends \
-  uidmap dbus-user-session apparmor
+  uidmap dbus-user-session apparmor slirp4netns
 [[ -u /usr/bin/newuidmap && -u /usr/bin/newgidmap ]] || fail "UID mapping helpers must have their distribution-provided setuid permissions."
 
 # Ubuntu restricts unprivileged user namespaces. Permit Nix RootlessKit binaries

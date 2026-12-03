@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# The separate tools profile permits Docker use without switching Home Manager.
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/synth-dev-data"
+tools="${XDG_STATE_HOME:-$HOME/.local/state}/synth-dev-data/docker-generation/home-path/bin"
+if [[ -x "$tools/docker" && -x "$tools/docker-compose" ]]; then
+  export PATH="$tools:$PATH"
+fi
+unset DOCKER_CONTEXT
+export DOCKER_HOST="unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/docker.sock"
+exec docker-compose --project-directory "$conf" --env-file "$conf/stack.env" -f "$conf/compose.yaml" "$@"

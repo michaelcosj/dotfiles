@@ -1,0 +1,63 @@
+name: synth-dev-data
+
+services:
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    mem_limit: 2g
+    ports:
+      - "127.0.0.1:27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: synth_admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?}
+      MONGO_REPLICA_KEY: ${MONGO_REPLICA_KEY:?}
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        umask 077
+        printf '%s\n' "$$MONGO_REPLICA_KEY" > /tmp/synth-mongo-key
+        chown mongodb:mongodb /tmp/synth-mongo-key
+        chmod 400 /tmp/synth-mongo-key
+        exec /usr/local/bin/docker-entrypoint.sh mongod --bind_ip_all --replSet synth-dev --keyFile /tmp/synth-mongo-key --wiredTigerCacheSizeGB 0.5
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.hello().isWritablePrimary ? 0 : 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4
+    restart: unless-stopped
+    mem_limit: 768m
+    ports:
+      - "127.0.0.1:6379:6379"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        {
+          printf 'requirepass %s\n' "$$REDIS_PASSWORD"
+          printf '%s\n' 'appendonly yes' 'maxmemory 512mb' 'maxmemory-policy noeviction' 'dir /data'
+        } > /tmp/synth-redis.conf
+        chown redis:redis /tmp/synth-redis.conf
+        exec /usr/local/bin/docker-entrypoint.sh redis-server /tmp/synth-redis.conf
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -qx PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mongo-data:
+  mongo-config:
+  redis-data:
