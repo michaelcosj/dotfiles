@@ -108,7 +108,9 @@ if [[ $(</sys/class/dmi/id/product_name) == "HP Pavilion Laptop 15-cs0xxx" ]]; t
     grubby --update-kernel=ALL --args="acpi_mask_gpe=0x17"
     gpe_note=" (reboot to apply)"
   fi
-  echo disable > /sys/firmware/acpi/interrupts/gpe17
+  # Writing disable to an already disabled GPE fails with EINVAL.
+  gpe=/sys/firmware/acpi/interrupts/gpe17
+  grep -qw disabled "$gpe" || echo disable > "$gpe"
   echo "ACPI GPE 0x17 masked${gpe_note}. Undo: grubby --update-kernel=ALL --remove-args=acpi_mask_gpe=0x17"
 fi
 
