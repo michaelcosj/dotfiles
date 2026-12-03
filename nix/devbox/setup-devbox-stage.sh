@@ -4,7 +4,7 @@ set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 077
 if [[ $EUID != 0 || ${1:-} != --ssh-key-access-confirmed ]]; then
-  echo 'Usage: sudo setup-contabo-stage --ssh-key-access-confirmed' >&2
+  echo 'Usage: sudo setup-devbox-stage --ssh-key-access-confirmed' >&2
   exit 1
 fi
 self='@self@'
@@ -39,7 +39,7 @@ EOF
 nft --check -f "$rules"
 mv -T "$rules" /etc/devbox/local-access.nft
 install -m 0644 "$self"/config/devbox-local-access.service /etc/systemd/system/
-install -m 0644 "$self"/config/contabo-doop.conf /etc/systemd/system/doop.service.d/50-contabo.conf
+install -m 0644 "$self"/config/staged-doop.conf /etc/systemd/system/doop.service.d/50-devbox.conf
 systemctl daemon-reload
 systemctl reload-or-restart devbox-local-access.service
 

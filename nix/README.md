@@ -56,11 +56,17 @@ Run as the account being configured, not as root:
 
 ```sh
 home-manager switch --flake ~/.dotfiles/nix#m@fedora -b backup
-home-manager switch --flake ~/.dotfiles/nix#m@devbox -b backup
-home-manager switch --flake ~/.dotfiles/nix#work@devbox -b backup
+home-manager switch --flake ~/.dotfiles/nix#michael@devbox -b backup  # michael-devbox login
+home-manager switch --flake ~/.dotfiles/nix#synth@devbox -b backup    # synth-devbox login
 ```
 
-After the first switch, Fish provides a host-specific `nix-rebuild` function.
+The legacy `m` and `work` logins still use `m@devbox` and `work@devbox`.
+
+On `synth@devbox`, SSH uses `~/.ssh/id_ed25519_bitbucket` for Bitbucket.
+Create or install that key as `synth-devbox` and add its public key to
+Bitbucket. Home Manager does not manage the key itself.
+
+After the first switch, Fish provides a profile-specific `nix-rebuild` function.
 It applies the current lock file; it does not update inputs. On desktops it
 also refreshes the non-NixOS GPU driver link through sudo when needed.
 
@@ -182,19 +188,24 @@ git pull --ff-only
 nix-rebuild
 ```
 
+After a profile rename, run the explicit Home Manager command for the new
+profile once. The installed `nix-rebuild` still uses the old name until then.
+
 Initial source snapshots are retained as `~/.dotfiles.before-git-*` when replaced
 by clones. Never copy `.env`, private keys, Pi auth, or session state as part of
 source deployment. Import credentials separately only for the intended account.
 
-For a first Home Manager switch before the command is installed:
+To build before activating, run as the intended account. For example, as
+`synth-devbox`:
 
 ```sh
-nix build ~/.dotfiles/nix#homeConfigurations.m@devbox.activationPackage \
-  --out-link /tmp/home-manager-m
-/tmp/home-manager-m/activate
+nix build ~/.dotfiles/nix#homeConfigurations.synth@devbox.activationPackage \
+  --out-link /tmp/home-manager-synth
+/tmp/home-manager-synth/activate
 ```
 
-Use `work@devbox` and a different output link when logged in as `work`.
+Use `michael@devbox` and a different output link when logged in as
+`michael-devbox`.
 
 The work account uses `michael <michael@synthally.com>` as its Git identity.
 Git's `user.useConfigOnly` remains enabled so it never guesses an identity.

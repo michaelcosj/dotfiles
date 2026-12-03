@@ -24,7 +24,7 @@
     # Not nixpkgs-linux: the Mac installs it too, and unstable has no x86_64-darwin.
     herdr.inputs.nixpkgs.follows = "nixpkgs";
 
-    # Contabo Git pager; no dependency on Hunk in the Mac profile.
+    # Devbox Git pager; no dependency on Hunk in the Mac profile.
     hunk.url = "github:modem-dev/hunk";
     hunk.inputs.nixpkgs.follows = "nixpkgs-linux";
 
@@ -69,11 +69,8 @@
           # virtualisation.docker.enable = true;
         };
       mkLinuxHome =
-        {
-          username,
-          host,
-          modules,
-        }:
+        homeConfiguration:
+        { username, modules }:
         home-manager-linux.lib.homeManagerConfiguration {
           pkgs = import nixpkgs-linux {
             system = "x86_64-linux";
@@ -87,8 +84,8 @@
               rex
               rex-rune
               nix-flatpak
+              homeConfiguration
               ;
-            homeConfiguration = "${username}@${host}";
           };
           modules = [
             ./home/common.nix
@@ -135,12 +132,12 @@
         };
       };
 
-      packages.x86_64-linux.contabo-services = import ./devbox {
+      packages.x86_64-linux.devbox-production-services = import ./devbox {
         pkgs = import nixpkgs-linux {
           system = "x86_64-linux";
           config.allowUnfree = true;
         };
-        contabo = true;
+        production = true;
       };
 
       packages.x86_64-linux.tailscale-client = import ./tailscale-client {
@@ -148,37 +145,38 @@
       };
 
       # Standalone Home Manager; the host distribution still owns the OS.
-      homeConfigurations = {
-        "m@fedora" = mkLinuxHome {
+      homeConfigurations = builtins.mapAttrs mkLinuxHome {
+        "m@fedora" = {
           username = "m";
-          host = "fedora";
           modules = [
             ./home/linux/fedora.nix
             ./home/personal.nix
           ];
         };
-        "m@devbox" = mkLinuxHome {
+        "m@devbox" = {
           username = "m";
-          host = "devbox";
           modules = [
             ./home/linux/devbox.nix
             ./home/personal.nix
           ];
         };
-        "michael-devbox@contabo" = mkLinuxHome {
+        "michael@devbox" = {
           username = "michael-devbox";
-          host = "contabo";
           modules = [
-            ./home/linux/contabo.nix
+            ./home/linux/devbox-login.nix
             ./home/personal.nix
           ];
         };
-        "synth-devbox@contabo" = mkLinuxHome {
+        "synth@devbox" = {
           username = "synth-devbox";
-          host = "contabo";
           modules = [
-            ./home/linux/contabo.nix
+            ./home/linux/devbox-login.nix
             {
+              programs.ssh.settings."bitbucket.org" = {
+                User = "git";
+                IdentityFile = "~/.ssh/id_ed25519_bitbucket";
+                IdentitiesOnly = "yes";
+              };
               programs.git.settings.user = {
                 name = "michael";
                 email = "michael@synthally.com";
@@ -187,9 +185,8 @@
             }
           ];
         };
-        "work@devbox" = mkLinuxHome {
+        "work@devbox" = {
           username = "work";
-          host = "devbox";
           modules = [
             ./home/linux/devbox.nix
             {

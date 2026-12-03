@@ -6,7 +6,10 @@ firewall, systemd, and base-system security updates. Home Manager still owns
 personal development tools and Rex. Do not install a second Tailscale daemon
 through apt or Home Manager.
 
-## Rebuild on another VPS
+For a fresh production devbox, use the
+[production staging instructions](#stage-a-fresh-production-devbox).
+
+## Legacy single-service deployment
 
 1. Run `nix/scripts/setup-ubuntu-devbox` with your public key. Keep the provider's
    recovery console available. Copy a separate dotfiles checkout to each account.
@@ -80,16 +83,17 @@ Tailscale direct connections. Do not remove SSH recovery until tailnet access
 has been tested. Rex's embedded nodes keep their own identities; with inbound
 filtering they might need relay connections. Check connectivity if latency changes.
 
-## Stage the replacement Contabo host
+## Stage a fresh production devbox
 
-Apply `michael-devbox@contabo` and `synth-devbox@contabo` first. Verify both
-key-only SSH logins and personal sudo. On the fresh replacement host, use the
-Contabo package with the staging installer:
+Apply Home Manager profile `michael@devbox` as the `michael-devbox` login
+and `synth@devbox` as the `synth-devbox` login. Profile names do not depend on
+the VPS provider or hostname. Verify both key-only SSH logins and personal
+sudo. Then build and run the staging installer on the fresh host:
 
 ```sh
-nix build "$HOME/.dotfiles/nix#contabo-services" \
-  --out-link "$HOME/.local/opt/contabo-services"
-sudo "$HOME/.local/opt/contabo-services/bin/setup-contabo-stage" \
+nix build "$HOME/.dotfiles/nix#devbox-production-services" \
+  --out-link "$HOME/.local/opt/devbox-production-services"
+sudo "$HOME/.local/opt/devbox-production-services/bin/setup-devbox-stage" \
   --ssh-key-access-confirmed
 ```
 
@@ -106,7 +110,7 @@ Doop or proxy state.
 
 ### Optional T3 Code quota source
 
-On an existing Contabo deployment, restrict the proxy's tailnet ingress to the
+On an existing production deployment, restrict the proxy's tailnet ingress to the
 same normalized `/v1` paths as the work gateway, with a 404 fallback. Do this
 before enabling the local quota route: the tailnet ingress must not forward it.
 
@@ -120,7 +124,7 @@ before enabling the local quota route: the tailnet ingress must not forward it.
   the updated `cliproxy-gateway.conf` in `/etc/devbox/`. Validate and reload
   Nginx. Both `/t3-quota` and `/v0/management/*` must return 404 on the tailnet.
 - In T3 Code, use **Add HTTP source** without a token:
-  `http://127.0.0.1:8319/t3-quota` on Contabo or
+  `http://127.0.0.1:8319/t3-quota` on the production devbox or
   `http://127.0.0.1:8317/t3-quota` through the legacy work bridge.
   This source reports limits only; it cannot redeem reset credits.
 
@@ -133,7 +137,7 @@ and contain a separate random 32-byte key encoded as 64 hex digits. Never
 use the actual proxy management key for this setting.
 
 With that credential present, the adapter listens on loopback port `18320`.
-Set the native hub URL in the Contabo T3 environment to
+Set the native hub URL in the production T3 environment to
 `http://127.0.0.1:18320/t3-usage-hub` and use the separate quota key. After
 checking the native cards and pacing lines, disable the old HTTP source in
 that environment. Do not change the provider's inference endpoint. Do not

@@ -1,4 +1,4 @@
-# The Contabo logins run development tools and Rex, not the app services.
+# The devbox logins run development tools and Rex, not the app services.
 { config, hunk, lib, pkgs, ... }:
 {
   imports = [ hunk.homeManagerModules.default ];
