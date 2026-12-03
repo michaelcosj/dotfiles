@@ -3,7 +3,7 @@
 --   ▎ you: the first part of a long comment that goes on and
 --   ▎      on, continued at the same indent
 --
--- Used by criticmarkup.lua (plan review) and the review comments.
+-- Used by CriticMarkup and edit review comments.
 local M = {}
 
 -- The width text can use in buf's widest window (virtual lines don't wrap).

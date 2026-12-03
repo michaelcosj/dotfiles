@@ -1,15 +1,10 @@
--- Questions pi asks Neovim (review an edit, review a plan), shown one at a
--- time. While one is open, Neovim's Rex pane reports `blocked` so Rex marks
--- the tab, and a floating agent panel is hidden so it doesn't cover the
--- review; it comes back once the queue is empty.
+-- Edit reviews from Pi, shown one at a time. While a review is open,
+-- Neovim reports `blocked` to Rex and hides the floating agent panel.
+-- The panel comes back when the queue is empty.
 local bridge = require("config.agent-bridge.bridge")
+local edit_review = require("config.agent-bridge.edit-review")
 
 local M = { queue = {}, active = nil }
-
-local handlers = {
-	review_edit = require("config.agent-bridge.edit-review"),
-	review_plan = require("config.agent-bridge.plan-review"),
-}
 
 local panel_hidden = false
 
@@ -51,14 +46,12 @@ next_request = function()
 	local req = table.remove(M.queue, 1)
 	if not req then return settle() end
 	M.active = req
-	local handler = handlers[req.kind]
-	local what = req.kind == "review_plan" and "Review pi's plan" or ("Review pi's edit to " .. vim.fn.fnamemodify(req.path, ":t"))
-	program_status(true, what)
+	program_status(true, "Review pi's edit to " .. vim.fn.fnamemodify(req.path, ":t"))
 	local cfg = require("config.agent-bridge.config").values.review
 	local function start()
 		if M.active ~= req then return end
 		if cfg.focus ~= false then focus_editor() end
-		local ok, err = pcall(handler.open, req, function(result)
+		local ok, err = pcall(edit_review.open, req, function(result)
 			if M.active ~= req then return end
 			respond(req.request_id, result)
 			settle()
@@ -80,8 +73,7 @@ next_request = function()
 end
 
 function M.on_request(req)
-	local handler = handlers[req.kind]
-	if not handler or not handler.wants(req) then
+	if req.kind ~= "review_edit" or not edit_review.wants(req) then
 		return respond(req.request_id, { pass = true })
 	end
 	table.insert(M.queue, req)
@@ -100,7 +92,7 @@ function M.on_done(data)
 	local req = M.active
 	if req and req.request_id == id then
 		M.active = nil
-		pcall(handlers[req.kind].close, req)
+		pcall(edit_review.close, req)
 		settle()
 	end
 end
@@ -109,7 +101,7 @@ end
 function M.resume()
 	local req = M.active
 	if not req then return vim.notify("No pi review waiting", vim.log.levels.INFO) end
-	handlers[req.kind].resume(req)
+	edit_review.resume(req)
 end
 
 -- The connection dropped: nothing is waiting for an answer any more.
@@ -117,7 +109,7 @@ function M.reset()
 	local req = M.active
 	M.queue = {}
 	M.active = nil
-	if req then pcall(handlers[req.kind].close, req) end
+	if req then pcall(edit_review.close, req) end
 	settle()
 end
 

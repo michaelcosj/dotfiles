@@ -1,6 +1,6 @@
 // agent-bridge: connects pi to other programs over a local socket.
 //   core.ts     socket, auth, roles, discovery, shared widget
-//   editor.ts   Neovim (role "editor"): reviews, plans, follow, context
+//   editor.ts   Neovim (role "editor"): reviews, follow, context
 //   agents/     child agents in Rex panes (role "agent"), the `agent` tool,
 //               and the agent list below the editor
 // A child agent (PI_BRIDGE_PARENT set) runs no server and no editor plugin;

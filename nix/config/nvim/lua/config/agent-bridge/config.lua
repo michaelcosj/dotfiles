@@ -28,8 +28,6 @@ M.defaults = {
 		-- open in Neovim) or "off". Off by default; review afterwards with
 		-- <leader>ad instead.
 		edits = "off",
-		-- Accept plan-review requests from older Pi extensions.
-		plans = true,
 		-- Switch to Neovim (and hide a floating agent panel) for each review.
 		focus = true,
 	},

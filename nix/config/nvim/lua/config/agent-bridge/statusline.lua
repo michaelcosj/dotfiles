@@ -4,7 +4,7 @@
 --   󰚩 π ●             working (blue)
 --   󰚩 π ◐ 2           pi idle, 2 subagents or background jobs running (cyan)
 --   󰚩 π ● 2           working, and 2 subagents or jobs running (blue)
---   󰚩 π ⏳ plan        waiting on you (yellow); click to open the review
+--   󰚩 π ⏳ edit        waiting on you (yellow); click to open the review
 --   󰁌                 follow is on; click to toggle
 --   Δ3                3 files pi changed to review; click to review
 --
@@ -38,8 +38,7 @@ function M.refresh()
 end
 
 local function waiting()
-	local req = require("config.agent-bridge.requests").active
-	if req then return req.kind == "review_plan" and "plan" or "edit" end
+	if require("config.agent-bridge.requests").active then return "edit" end
 	if events.state == "blocked" then
 		local msg = events.message or ""
 		if msg == "" then return "you" end
