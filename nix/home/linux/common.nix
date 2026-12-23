@@ -24,7 +24,8 @@
     noto-fonts-color-emoji
     jetbrains-mono
     antigravity-cli
-    claude-code
+    # nixpkgs lags behind Claude Code releases (and the models they add).
+    (callPackage ../../pkgs/claude-code-bin.nix { })
     # Use the official prebuilt release instead of compiling the Rust workspace.
     (callPackage ../../pkgs/codex-bin.nix { })
     gcc

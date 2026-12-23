@@ -54,5 +54,16 @@
         "hash": "sha512-jTZgFXcnDbkDZwq121fhcZv8YaoJCzSWshJJYRnfc2QqagI31Fn9Vjbiz/GgfoAvw32vK8OZrNCDzN2Cu9UkDQ=="
       }
     }
+  },
+  "claude-code": {
+    "package": "@anthropic-ai/claude-code",
+    "platformIn": "name",
+    "version": "2.1.357",
+    "platforms": {
+      "x86_64-linux": {
+        "suffix": "linux-x64",
+        "hash": "sha512-J15D4dJr5UXTR8/wfz6nZYPaxizPnRlVGAeWnGrAhjxUjOzpt8tLeK41AXpTbH5XkxzvdhqcpxskewfLPh9kwg=="
+      }
+    }
   }
 }
