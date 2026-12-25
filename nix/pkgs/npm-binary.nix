@@ -22,6 +22,8 @@
   # Install the whole tarball to $out/lib/<pname> and symlink the binaries, for
   # binaries that read files next to their real path.
   keepTree ? false,
+  # Extra libraries for autoPatchelfHook on Linux.
+  buildInputs ? [ ],
   meta ? { },
 }:
 let
@@ -40,7 +42,7 @@ stdenv.mkDerivation {
   };
 
   nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [ autoPatchelfHook ];
-  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [ stdenv.cc.cc.lib ];
+  buildInputs = lib.optionals stdenv.hostPlatform.isLinux ([ stdenv.cc.cc.lib ] ++ buildInputs);
 
   dontConfigure = true;
   dontBuild = true;

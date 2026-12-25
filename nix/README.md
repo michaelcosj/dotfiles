@@ -78,7 +78,7 @@ nix-rebuild
 ```
 
 `nix-update` runs `nix flake update` in this flake, then updates all npm binary
-pins in `pkgs/npm-pins.json` (currently Codex, OpenCode and Vite+). It stops on the first error and does
+pins in `pkgs/npm-pins.json` (currently Codex, OpenCode, Vite+, and Elyx). It stops on the first error and does
 not rebuild. Earlier successful updates remain in the working tree.
 
 To update only npm binaries, run `update-npm-binary` with no arguments.
@@ -94,6 +94,25 @@ The work account has the executable but no personal credentials.
 
 Update only Rex with `nix flake update rex`, then rebuild. The snapshot input
 is pinned to an immutable release URL in `flake.lock`.
+
+## Elyx (Linux only)
+
+[Elyx](https://elyx.design) is a design tool with text `.elyx` files that
+agents read and check through the `elyx` CLI.
+
+- The CLI (`pkgs/elyx.nix`) is in every Linux profile. It is pinned in
+  `pkgs/npm-pins.json` with the npm package's props analyzer and TypeScript
+  compiler, which `elyx code` needs. Update it with `update-npm-binary elyx`.
+- The `elyx` and `elyx-code` skills are copies from
+  <https://github.com/elyx-design/agents> in `config/agents/skills`, so Pi,
+  Codex, and OpenCode find them in `~/.agents/skills`; `home/claude.nix`
+  links them into `~/.claude/skills`. Copy them again when the CLI gets a new
+  minor version (their `metadata.version` names the CLI release).
+- Linux desktops get the app (`pkgs/elyx-desktop.nix`, command
+  `elyx-desktop`). Its update steps are in that file. In the app's first-run
+  walkthrough, skip **Install** for the CLI and skills: Nix provides both.
+- Elyx has no build for Intel Macs, so the MacBook gets neither the CLI nor
+  the app.
 
 ## Rex Linux (rex-rune), Fedora only
 

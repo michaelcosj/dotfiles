@@ -11,6 +11,8 @@
 #   platformIn = "name":    one package per platform, <package>-<suffix>@<version>
 #   platformIn = "scope":   one package per platform, <package>/<suffix>@<version>
 #   platformIn = "version": one package, <package>@<version>-<suffix>
+# A pin can also list `extras`: other npm packages it needs at a matching
+# version (see the loop near the end).
 set -euo pipefail
 
 pins="$HOME/.dotfiles/nix/pkgs/npm-pins.json"
@@ -78,6 +80,36 @@ for system in "${systems[@]}"; do
   fi
   updated=$(jq --arg n "$name" --arg s "$system" --arg h "$hash" \
     '.[$n].platforms[$s].hash = $h' <<<"$updated")
+done
+
+# Extra npm packages that the package needs at a matching version, in order.
+# versionFrom = "pin":           the pin's new version
+# versionFrom = "<extra>:<dep>": the version that an earlier extra's
+#                                package.json gives for dependency <dep>
+ex() { jq -r --arg n "$name" --arg e "$1" ".[\$n].extras[\$e].$2" <<<"$updated"; }
+mapfile -t extras < <(jq -r --arg n "$name" '.[$n].extras // {} | keys_unsorted[]' "$pins")
+for extra in "${extras[@]}"; do
+  extra_package=$(ex "$extra" package)
+  version_from=$(ex "$extra" versionFrom)
+  if [ "$version_from" = pin ]; then
+    extra_version=$version
+  else
+    ref=${version_from%%:*}
+    dep=${version_from#*:}
+    extra_version=$(curl -fsSL "$registry/$(ex "$ref" package)/$(ex "$ref" version)" |
+      jq -r --arg d "$dep" '.dependencies[$d] // empty')
+  fi
+  if [ -z "$extra_version" ]; then
+    echo "no version found for $name extra $extra ($version_from)" >&2
+    exit 1
+  fi
+  hash=$(curl -fsSL "$registry/$extra_package/$extra_version" | jq -r .dist.integrity)
+  if [ -z "$hash" ] || [ "$hash" = "null" ]; then
+    echo "no $extra_package $extra_version found for $name" >&2
+    exit 1
+  fi
+  updated=$(jq --arg n "$name" --arg e "$extra" --arg v "$extra_version" --arg h "$hash" \
+    '.[$n].extras[$e].version = $v | .[$n].extras[$e].hash = $h' <<<"$updated")
 done
 
 tmp=$(mktemp)

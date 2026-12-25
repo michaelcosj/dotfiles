@@ -28,6 +28,8 @@
     (callPackage ../../pkgs/claude-code-bin.nix { })
     # Use the official prebuilt release instead of compiling the Rust workspace.
     (callPackage ../../pkgs/codex-bin.nix { })
+    # Elyx design-file CLI for agents; its skills are in config/agents/skills.
+    (callPackage ../../pkgs/elyx.nix { })
     gcc
     # Pi installs extension packages with npm, even outside a project Node environment.
     nodejs

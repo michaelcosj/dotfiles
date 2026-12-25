@@ -43,6 +43,8 @@ in
   targets.genericLinux.gpu.enable = true;
   home.packages = with pkgs; [
     nerd-fonts.zed-mono
+    # Elyx design app (AppImage); the CLI is in linux/common.nix.
+    (callPackage ../../pkgs/elyx-desktop.nix { })
     kanata
     wl-clipboard
     zed-editor
