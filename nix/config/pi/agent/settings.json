@@ -16,7 +16,6 @@
   },
   "quietStartup": "header",
   "collapseChangelog": true,
-  "showCacheMissNotices": true,
   "terminal": {
     "showTerminalProgress": true,
     "imageWidthCells": 80
@@ -24,8 +23,6 @@
   "packages": [
     "npm:pi-web-access",
     "npm:@ff-labs/pi-fff",
-    "git:github.com/michaelcosj/pi-claude-code@personal",
-    "git:github.com/michaelcosj/pi-agy-acp",
     "git:github.com/michaelcosj/pi-cached-compaction"
   ],
   "tuiMode": "fullscreen",
@@ -45,12 +42,10 @@
   "theme": "dark",
   "steeringMode": "all",
   "fullscreenExitOutput": "resume-hint",
-  "enabledModels": [
-    "claude-code/claude-opus-5-5",
-    "antigravity/gemini-4-neon",
-    "openai/gpt-6.2-sol",
-    "claude-code/claude-fable-5-2",
-    "claude-code/claude-haiku-5-5",
-    "openai/gpt-6.2-astra"
-  ]
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  }
 }
