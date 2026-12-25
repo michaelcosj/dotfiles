@@ -20,6 +20,7 @@
     cloudflared
     eza
     fd
+    ffmpeg-headless # video frames for reviewing screen recordings
     gh
     gws
     htop
