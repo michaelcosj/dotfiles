@@ -64,7 +64,7 @@ need_name() {
 
 # The worktree at a path, if git knows one there.
 registered() {
-  g worktree list --porcelain | grep -qxF "worktree $1"
+  g worktree list --porcelain | grep -xF "worktree $1" >/dev/null
 }
 
 # Prints the base ref recorded at creation (falls back to the main checkout's branch).
