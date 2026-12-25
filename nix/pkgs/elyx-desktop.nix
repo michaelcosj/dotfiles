@@ -21,7 +21,7 @@ let
     url = "https://updates.elyx.design/public/builds/68152cb3-e69b-4cc3-9631-19bd4ba97018/Elyx-${version}-x86_64.AppImage";
     hash = "sha512-k1k0RRZ7TPjEKvRJc9deTqSa3rUMJFcqbOdvj1zBQtWCMA6VgeWgB6wRYp3WsLRimWHtsJJLLo5vuy3N4u7a3g==";
   };
-  contents = appimageTools.extractType2 { inherit pname version src; };
+  contents = appimageTools.extract { inherit pname version src; };
 in
 appimageTools.wrapType2 {
   inherit pname version src;

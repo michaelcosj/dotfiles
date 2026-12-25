@@ -61,7 +61,14 @@
   nix = {
     package = pkgs.nix;
     gc.automatic = true;
-    settings.experimental-features = "nix-command flakes";
+    settings = {
+      experimental-features = "nix-command flakes";
+      # Nix builds one derivation at a time unless told otherwise, and the
+      # host nix.conf doesn't set this. Source builds such as Hex (one
+      # derivation per Rust crate) then run serially. nix-darwin already
+      # defaults to auto.
+      max-jobs = "auto";
+    };
   };
 
   programs.fish.functions.nix-rebuild.body = ''
