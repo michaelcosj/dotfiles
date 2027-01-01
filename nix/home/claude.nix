@@ -15,11 +15,38 @@ in
     ".claude/statusline.sh".source = config.lib.file.mkOutOfStoreSymlink "${repo}/statusline.sh";
   }
   # Claude Code doesn't read ~/.agents/skills, so link the shared skills it
-  # needs one by one: Elyx's, the same skills as Elyx's Claude Code plugin.
+  # needs one by one: Elyx's (matching its Claude Code plugin) and Emil
+  # Kowalski's design/motion skills (emilkowalski/skills).
   // builtins.listToAttrs (
-    map (name: {
-      name = ".claude/skills/${name}";
-      value.source = config.lib.file.mkOutOfStoreSymlink "${sharedSkills}/${name}";
-    }) [ "elyx" "elyx-code" ]
+    map
+      (name: {
+        name = ".claude/skills/${name}";
+        value.source = config.lib.file.mkOutOfStoreSymlink "${sharedSkills}/${name}";
+      })
+      [
+        # Elyx
+        "elyx"
+        "elyx-code"
+
+        # Emil Kowalski (emilkowalski/skills)
+        "animate-expo"
+        "animation-vocabulary"
+        "apple-design"
+        "ask-emil"
+        "ask-sonner"
+        "break-ui"
+        "choreograph"
+        "emil-design-eng"
+        "find-me-a-prompt"
+        "fix-layout-shift"
+        "gestures"
+        "improve-animations"
+        "learn-taste"
+        "mobile-native"
+        "pick-ui-library"
+        "prototype"
+        "ui-research"
+        "write-swift"
+      ]
   );
 }
